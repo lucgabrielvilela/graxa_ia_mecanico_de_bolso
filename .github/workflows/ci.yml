@@ -29,10 +29,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
-      - run: uv run ruff check --output-format=github
-      - run: uv run ruff format --check
-      - run: uv run mypy
+      - run: uv sync --frozen --no-build
+      - run: uv run --frozen --no-build ruff check --output-format=github
+      - run: uv run --frozen --no-build ruff format --check
+      - run: uv run --frozen --no-build mypy
 
   test:
     name: Testes
@@ -45,9 +45,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --frozen --no-build
       # Unitários e de integração (Postgres real via Testcontainers, o runner já tem Docker)
-      - run: uv run pytest
+      - run: uv run --frozen --no-build pytest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
@@ -64,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv export --frozen --format requirements-txt --output-file requirements.txt
-      - run: uvx pip-audit --requirement requirements.txt --require-hashes --disable-pip
+      - run: uvx --no-build pip-audit@2.10.1 --requirement requirements.txt --require-hashes --disable-pip
 
   docker:
     name: Build da imagem
