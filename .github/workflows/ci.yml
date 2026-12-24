@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Só leitura por padrão; cada job pede o que precisar a mais
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  lint:
+    name: Lint e tipos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-build
+      - run: uv run --frozen --no-build ruff check --output-format=github
+      - run: uv run --frozen --no-build ruff format --check
+      - run: uv run --frozen --no-build mypy
+
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-build
+      # Unitários e de integração (Postgres real via Testcontainers, o runner já tem Docker)
+      - run: uv run --frozen --no-build pytest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: backend/coverage.xml
+          retention-days: 7
+
+  audit:
+    name: Vulnerabilidades nas dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv export --frozen --format requirements-txt --output-file requirements.txt
+      - run: uvx --no-build pip-audit@2.10.1 --requirement requirements.txt --require-hashes --disable-pip
+
+  docker:
+    name: Build da imagem
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag graxa-backend:ci .
+
+  sonar:
+    name: SonarQube Cloud
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Só roda depois que o SONAR_TOKEN for cadastrado e a análise automática do
+    # SonarQube Cloud for desligada (as duas juntas dão erro)
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # o Sonar precisa do histórico para saber o que é código novo
+          persist-credentials: false
+      - if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: backend
+      - name: Ajusta os caminhos da cobertura para a raiz do repositório
+        if: env.SONAR_TOKEN != ''
+        run: sed -i 's#<source>app</source>#<source>backend/app</source>#' coverage.xml
+      - if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
