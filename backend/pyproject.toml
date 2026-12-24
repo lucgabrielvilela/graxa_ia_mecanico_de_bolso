@@ -7,8 +7,10 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.168.4",
+    "langfuse>=5.3.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "sentry-sdk[fastapi]>=3.1.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -59,14 +61,14 @@ max-complexity = 10
 known-third-party = ["alembic"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004"]  # assert e números mágicos são normais em teste
+"tests/**" = ["S101", "S105", "S106", "PLR2004"]  # assert, chaves falsas e números mágicos
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["app", "tests", "alembic"]
+files = ["app", "tests", "alembic", "scripts"]
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
 

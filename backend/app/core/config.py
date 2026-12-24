@@ -5,9 +5,9 @@ clara (ConfigError), em vez de quebrar na primeira mensagem do usuário.
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import PostgresDsn, ValidationError
+from pydantic import Field, HttpUrl, PostgresDsn, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # .env na raiz do repositório, usado ao rodar local. No container e no Render
@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 Environment = Literal["development", "test", "production"]
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
 class ConfigError(RuntimeError):
@@ -26,6 +27,29 @@ class Settings(BaseSettings):
 
     database_url: PostgresDsn
     environment: Environment = "development"
+    log_level: LogLevel = "INFO"
+
+    # Sentry: sem DSN, fica desligado
+    sentry_dsn: SecretStr | None = None
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0, le=1)
+
+    # Langfuse: sem as duas chaves, fica desligado
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: HttpUrl = HttpUrl("https://cloud.langfuse.com")
+    langfuse_sample_rate: float = Field(default=1.0, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _langfuse_precisa_das_duas_chaves(self) -> Self:
+        if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):
+            raise ValueError(
+                "LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY precisam vir juntas (ou nenhuma)"
+            )
+        return self
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        return self.langfuse_public_key is not None
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:

@@ -8,7 +8,15 @@ URL_VALIDA = "postgresql+asyncpg://graxa:senha@localhost:5432/graxa"
 @pytest.fixture(autouse=True)
 def ambiente_limpo(monkeypatch: pytest.MonkeyPatch) -> None:
     """Garante que nenhuma variável da máquina vaze para os testes."""
-    for nome in ("DATABASE_URL", "ENVIRONMENT"):
+    for nome in (
+        "DATABASE_URL",
+        "ENVIRONMENT",
+        "LOG_LEVEL",
+        "SENTRY_DSN",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGFUSE_BASE_URL",
+    ):
         monkeypatch.delenv(nome, raising=False)
 
 
@@ -61,3 +69,48 @@ def test_settings_pode_ser_criado_direto_nos_testes() -> None:
     settings = Settings(database_url=URL_VALIDA, environment="test")
 
     assert settings.environment == "test"
+
+
+def test_sentry_e_langfuse_ficam_desligados_sem_chaves(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
+
+    settings = load_settings(env_file=None)
+
+    assert settings.sentry_dsn is None
+    assert not settings.langfuse_enabled
+
+
+def test_langfuse_liga_com_as_duas_chaves(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-teste")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-teste")
+
+    assert load_settings(env_file=None).langfuse_enabled
+
+
+def test_langfuse_com_uma_chave_so_gera_erro_claro(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-teste")
+
+    with pytest.raises(ConfigError, match="LANGFUSE_SECRET_KEY"):
+        load_settings(env_file=None)
+
+
+def test_segredos_nao_aparecem_ao_imprimir_a_configuracao(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
+    monkeypatch.setenv("SENTRY_DSN", "https://chave-sentry@o1.ingest.sentry.io/1")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-teste")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-segredo")
+
+    texto = repr(load_settings(env_file=None))
+
+    assert "chave-sentry" not in texto
+    assert "sk-lf-segredo" not in texto
+
+
+def test_taxa_de_amostragem_fora_de_0_a_1_gera_erro(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
+    monkeypatch.setenv("LANGFUSE_SAMPLE_RATE", "1.5")
+
+    with pytest.raises(ConfigError, match="LANGFUSE_SAMPLE_RATE"):
+        load_settings(env_file=None)
