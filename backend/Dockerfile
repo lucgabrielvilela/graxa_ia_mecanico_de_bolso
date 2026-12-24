@@ -18,6 +18,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project --no-build
 
 COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini ./
 
 # ---------- Etapa 2: imagem final, sem uv e sem ferramentas de build ----------
 FROM python:3.12-slim AS runtime
@@ -40,5 +42,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/health', timeout=4)"
 
-# O Render define a variável PORT; local fica na 8000
-CMD ["sh", "-c", "exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port \"$PORT\""]
+# Aplica as migrações e só então sobe a API: se a migração falhar, a versão nova
+# não sobe e o Render mantém a anterior no ar.
+# O Render define a variável PORT; local fica na 8000.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port \"$PORT\""]
