@@ -1,0 +1,4 @@
+# Fim de linha LF no repositório, igual ao Linux do CI e do Docker
+* text=auto eol=lf
+*.png binary
+*.jpg binary

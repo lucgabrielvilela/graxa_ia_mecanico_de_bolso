@@ -1,0 +1,74 @@
+[project]
+name = "graxa-ia-backend"
+version = "0.1.0"
+description = "Graxa.ia: mecânico de bolso com agente de IA"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "pydantic>=2.14.4",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.2",
+    "mypy>=2.5.0",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+# ---------------------------------------------------------------- Ruff
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # nomes (pep8-naming)
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "S",        # bandit (segurança)
+    "SIM",      # simplificações
+    "C90",      # complexidade
+    "PL",       # pylint
+    "RUF",      # regras do próprio Ruff
+    "ASYNC",    # boas práticas async
+    "PT",       # pytest
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]  # assert e números mágicos são normais em teste
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+files = ["app", "tests"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --cov=app --cov-report=term-missing --cov-report=xml"
+
+# ---------------------------------------------------------------- coverage
+[tool.coverage.run]
+source = ["app"]
+branch = true
+relative_files = true  # caminhos relativos no coverage.xml, que o Sonar exige
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
