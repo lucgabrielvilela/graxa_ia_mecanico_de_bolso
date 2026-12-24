@@ -23,6 +23,10 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
+    # Chaves do Sentry e do Langfuse; as variáveis de environment abaixo têm prioridade
+    env_file:
+      - path: .env
+        required: false
     environment:
       ENVIRONMENT: development
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
