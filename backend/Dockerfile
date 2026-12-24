@@ -9,13 +9,13 @@ ENV PIP_NO_CACHE_DIR=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 
-RUN pip install uv==0.14.0
+RUN pip install --only-binary :all: uv==0.14.0
 
 WORKDIR /app
 
 # Só as dependências de produção, nas versões travadas do uv.lock
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project --no-build
 
 COPY app ./app
 
