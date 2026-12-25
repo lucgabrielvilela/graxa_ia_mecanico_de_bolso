@@ -20,6 +20,8 @@ RUN uv sync --frozen --no-dev --no-install-project --no-build
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+COPY knowledge ./knowledge
+COPY scripts ./scripts
 
 # ---------- Etapa 2: imagem final, sem uv e sem ferramentas de build ----------
 FROM python:3.12-slim AS runtime
@@ -44,5 +46,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 
 # Aplica as migrações e só então sobe a API: se a migração falhar, a versão nova
 # não sobe e o Render mantém a anterior no ar.
+# Depois atualiza a base do RAG: só chama o Gemini para trechos novos ou alterados.
+# Se a ingestão falhar (Gemini fora do ar), a API sobe assim mesmo com a base anterior.
 # O Render define a variável PORT; local fica na 8000.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port \"$PORT\""]
+CMD ["sh", "-c", "alembic upgrade head && (python -m scripts.ingerir_conhecimento || echo 'AVISO: ingestão da base de conhecimento falhou') && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port \"$PORT\""]

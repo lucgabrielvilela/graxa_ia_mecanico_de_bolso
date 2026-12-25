@@ -6,18 +6,23 @@ Toda mudança aqui precisa de uma migração nova em alembic/versions.
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     SmallInteger,
     String,
+    Text,
     func,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.core.config import EMBEDDING_DIMENSIONS
 from app.domain.models import ANO_MAXIMO, ANO_MINIMO
 
 # Nomes fixos para índices e constraints, para as migrações saírem sempre iguais
@@ -73,3 +78,35 @@ class Car(TimestampMixin, Base):
     km: Mapped[int | None] = mapped_column(Integer)
 
     user: Mapped[User] = relationship(back_populates="cars")
+
+
+class KnowledgeChunk(TimestampMixin, Base):
+    """Trecho da base de conhecimento com o vetor para a busca do RAG.
+
+    Preenchida pelo script de ingestão a partir da pasta knowledge/.
+    """
+
+    __tablename__ = "knowledge_chunks"
+    __table_args__ = (
+        # HNSW pela distância de cosseno: busca rápida mesmo quando a base crescer
+        Index(
+            "ix_knowledge_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    # "<id do texto>#<seção>", por exemplo "freio-pedal-mole#causas-provaveis"
+    id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    text_id: Mapped[str] = mapped_column(String(80), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(40))
+    section: Mapped[str] = mapped_column(String(60))
+    risk: Mapped[str] = mapped_column(String(20))
+    content: Mapped[str] = mapped_column(Text)
+    sources: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # sha256 do conteúdo e modelo usado: se nenhum dos dois mudou, o vetor não é recalculado
+    content_hash: Mapped[str] = mapped_column(String(64))
+    embedding_model: Mapped[str] = mapped_column(String(60))
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))

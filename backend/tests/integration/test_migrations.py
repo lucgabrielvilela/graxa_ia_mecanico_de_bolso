@@ -30,7 +30,9 @@ def _extensoes(url: str) -> set[str]:
 
 def test_migracao_cria_pgvector_e_tabelas(migrated_database_url: str) -> None:
     assert "vector" in _extensoes(migrated_database_url)
-    assert {"users", "cars", "alembic_version"} <= _tabelas(migrated_database_url)
+    assert {"users", "cars", "knowledge_chunks", "alembic_version"} <= _tabelas(
+        migrated_database_url
+    )
 
 
 def test_modelos_batem_com_as_migracoes(migrated_database_url: str) -> None:
@@ -52,7 +54,7 @@ def test_modelos_batem_com_as_migracoes(migrated_database_url: str) -> None:
 
 def test_migracao_e_reversivel(migrated_database_url: str, alembic_config: Config) -> None:
     command.downgrade(alembic_config, "base")
-    assert {"users", "cars"}.isdisjoint(_tabelas(migrated_database_url))
+    assert {"users", "cars", "knowledge_chunks"}.isdisjoint(_tabelas(migrated_database_url))
 
     command.upgrade(alembic_config, "head")
     assert {"users", "cars"} <= _tabelas(migrated_database_url)

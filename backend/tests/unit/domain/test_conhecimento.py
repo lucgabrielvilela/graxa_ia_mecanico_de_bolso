@@ -92,3 +92,24 @@ def test_ids_repetidos_na_pasta_sao_erro(tmp_path: Path) -> None:
 
     with pytest.raises(TextoInvalido, match="repetidos: igual"):
         carregar_base(tmp_path)
+
+
+def test_cada_secao_menos_fontes_vira_um_trecho() -> None:
+    trechos = ler_texto(_texto()).trechos()
+
+    assert [t.secao for t in trechos] == list(SECOES[:-1])
+    assert trechos[2].id == "freio-pedal-mole#causas-provaveis"
+    assert trechos[3].id == "freio-pedal-mole#nivel-de-risco"
+    assert trechos[0].conteudo == "Pedal mole: Sintoma\n\nConteúdo de Sintoma"
+    assert all(t.fontes == ("https://exemplo.com/freio",) for t in trechos)
+    assert all(t.risco is NivelRisco.PARE and t.categoria == "freio" for t in trechos)
+
+
+def test_hash_do_trecho_muda_so_quando_o_conteudo_muda() -> None:
+    antes = ler_texto(_texto()).trechos()[0]
+    igual = ler_texto(_texto()).trechos()[0]
+    depois = ler_texto(_texto().replace("Conteúdo de Sintoma", "Outro")).trechos()[0]
+
+    assert antes.hash == igual.hash
+    assert antes.hash != depois.hash
+    assert len(antes.hash) == 64

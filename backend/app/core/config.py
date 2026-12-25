@@ -14,6 +14,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # o arquivo não existe e só as variáveis de ambiente valem.
 ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
+# Tamanho do vetor dos embeddings (output_dimensionality). É o tamanho da coluna
+# no banco: mudar exige migração nova.
+EMBEDDING_DIMENSIONS = 768
+
 Environment = Literal["development", "test", "production"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
@@ -50,6 +54,13 @@ class Settings(BaseSettings):
     # Tokens de raciocínio antes de responder. 0 = desligado: a resposta começa bem mais
     # rápido (RNF09). Aumentar só se a avaliação mostrar que a qualidade precisa.
     llm_thinking_budget: int = Field(default=0, ge=0, le=24576)
+
+    # RAG: o modelo de embeddings tem que ser o mesmo na ingestão e na busca.
+    # Trocar de modelo exige rodar a ingestão de novo (ela recalcula tudo sozinha).
+    embedding_model: str = "gemini-embedding-2"
+    rag_resultados: int = Field(default=4, ge=1, le=10)
+    # Abaixo disso o trecho não tem a ver com a pergunta e não vai pro agente
+    rag_similaridade_minima: float = Field(default=0.68, ge=0, le=1)
 
     @model_validator(mode="after")
     def _langfuse_precisa_das_duas_chaves(self) -> Self:
