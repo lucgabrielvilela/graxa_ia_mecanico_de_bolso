@@ -28,6 +28,25 @@ def test_km_e_opcional() -> None:
     assert Carro(marca="VW", modelo="Gol", ano=2015).km is None
 
 
+def test_mesmo_carro_ignora_maiuscula_acento_espaco_e_km() -> None:
+    carro = Carro(marca="Citroën", modelo="C3  Picasso", ano=2012, km=90_000)
+
+    assert carro.mesmo_carro(Carro(marca="citroen", modelo="c3 picasso", ano=2012))
+
+
+@pytest.mark.parametrize(
+    "outro",
+    [
+        Carro(marca="Fiat", modelo="Uno", ano=2011),
+        Carro(marca="Fiat", modelo="Palio", ano=2010),
+        Carro(marca="VW", modelo="Uno", ano=2010),
+    ],
+    ids=["outro-ano", "outro-modelo", "outra-marca"],
+)
+def test_carros_diferentes(outro: Carro) -> None:
+    assert not Carro(marca="Fiat", modelo="Uno", ano=2010).mesmo_carro(outro)
+
+
 @pytest.mark.parametrize(
     "campos",
     [
