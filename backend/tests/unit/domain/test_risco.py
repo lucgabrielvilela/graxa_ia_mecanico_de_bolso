@@ -111,6 +111,23 @@ def test_detecta_fumaca_ou_fogo(texto: str) -> None:
     assert Sinal.FUMACA_OU_FOGO in _sinais(texto)
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "a luz da injeção está piscando",
+        "a luz do motor começou a piscar",
+        "luz amarela do motor piscando sem parar",
+        "a injeção piscando e o carro tremendo",
+    ],
+)
+def test_detecta_luz_de_injecao_piscando(texto: str) -> None:
+    assert Sinal.LUZ_DE_INJECAO_PISCANDO in _sinais(texto)
+
+
+def test_luz_de_injecao_acesa_parada_nao_e_perigo() -> None:
+    assert Sinal.LUZ_DE_INJECAO_PISCANDO not in _sinais("a luz da injeção está acesa")
+
+
 # ---------------------------------------------------------------- sinais de atenção
 
 

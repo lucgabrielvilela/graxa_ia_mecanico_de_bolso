@@ -64,6 +64,7 @@ class Sinal(StrEnum):
     LUZ_DE_OLEO = "luz_de_oleo"
     CHEIRO_DE_COMBUSTIVEL = "cheiro_de_combustivel"
     FUMACA_OU_FOGO = "fumaca_ou_fogo"
+    LUZ_DE_INJECAO_PISCANDO = "luz_de_injecao_piscando"
     # Atenção: rode com cuidado até o mecânico
     DIRECAO_PESADA = "direcao_pesada"
     BARULHO_NO_FREIO = "barulho_no_freio"
@@ -150,6 +151,12 @@ REGRAS: dict[Sinal, Regra] = {
         "Fumaça ou fogo: pare longe de outros carros e saia do veículo.",
         r"fumac\w*",
         r"(?:pegando|pegar|pegou) fogo|\bfogo\b|\bchamas\b|incendio",
+    ),
+    Sinal.LUZ_DE_INJECAO_PISCANDO: _regra(
+        _PERIGO,
+        "Luz da injeção piscando: o motor está falhando forte e pode estragar o catalisador.",
+        r"luz (?:amarela )?(?:da|de|do) (?:injecao|motor) (?:\w+ ){0,2}?pisca\w*",
+        r"(?:injecao|luz do motor) piscando",
     ),
     Sinal.DIRECAO_PESADA: _regra(
         _ATENCAO,
