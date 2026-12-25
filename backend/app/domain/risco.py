@@ -9,11 +9,12 @@ Na dúvida, a regra alerta: só ignora um sinal quando a negação é clara
 """
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
+
+from app.domain.texto import normalizar, oracao_antes, oracao_depois
 
 # ---------------------------------------------------------------- níveis
 
@@ -200,8 +201,6 @@ REGRAS: dict[Sinal, Regra] = {
 
 # ---------------------------------------------------------------- negação
 
-# Corta a frase em orações: a negação de uma não vale para a outra
-_SEPARADOR = re.compile(r"[,.;:!?]|\bmas\b|\bporem\b|\be\b")
 # "não tem", "não sinto", "sem", "nenhum"... logo antes do sinal
 _NEGACAO_ANTES = re.compile(
     r"(?:\bsem|\bnenhuma?|\bnao(?: (?:tem|tinha|ha|houve|teve|vi|vejo|sinto|senti|sai|saiu"
@@ -213,16 +212,11 @@ _NEGACAO_DEPOIS = re.compile(
 )
 
 
-def normalizar(texto: str) -> str:
-    """Minúsculo, sem acento e com espaços simples."""
-    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
-    return " ".join(sem_acento.lower().split())
-
-
 def _negado(texto: str, inicio: int, fim: int) -> bool:
-    oracao_antes = _SEPARADOR.split(texto[:inicio])[-1]
-    oracao_depois = _SEPARADOR.split(texto[fim:])[0]
-    return bool(_NEGACAO_ANTES.search(oracao_antes) or _NEGACAO_DEPOIS.search(oracao_depois))
+    return bool(
+        _NEGACAO_ANTES.search(oracao_antes(texto, inicio))
+        or _NEGACAO_DEPOIS.search(oracao_depois(texto, fim))
+    )
 
 
 # ---------------------------------------------------------------- detecção e avaliação
