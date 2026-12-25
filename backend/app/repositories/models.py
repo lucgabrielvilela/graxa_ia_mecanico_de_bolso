@@ -19,11 +19,12 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.core.config import EMBEDDING_DIMENSIONS
 from app.domain.models import ANO_MAXIMO, ANO_MINIMO
+from app.domain.risco import NivelRisco
 
 # Nomes fixos para índices e constraints, para as migrações saírem sempre iguais
 NAMING_CONVENTION = {
@@ -78,6 +79,35 @@ class Car(TimestampMixin, Base):
     km: Mapped[int | None] = mapped_column(Integer)
 
     user: Mapped[User] = relationship(back_populates="cars")
+    diagnoses: Mapped[list["Diagnosis"]] = relationship(
+        back_populates="car", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+_RISCOS = ", ".join(f"'{nivel.value}'" for nivel in NivelRisco)
+
+
+class Diagnosis(TimestampMixin, Base):
+    """Diagnóstico já dado para um carro: o histórico do RF05."""
+
+    __tablename__ = "diagnoses"
+    __table_args__ = (
+        CheckConstraint(f"risk IN ({_RISCOS})", name="risk_valid"),
+        # O histórico é lido do mais novo para o mais antigo
+        Index("ix_diagnoses_car_id_created_at", "car_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Apagar o carro (ou o usuário) apaga o histórico dele
+    car_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cars.id", ondelete="CASCADE"))
+    # Conversa (thread do LangGraph) em que o diagnóstico saiu
+    conversation_id: Mapped[str | None] = mapped_column(String(64))
+    symptom: Mapped[str] = mapped_column(Text)
+    risk: Mapped[str] = mapped_column(String(20))
+    # Causas prováveis como o domínio as valida (lista de CausaProvavel)
+    causes: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+
+    car: Mapped[Car] = relationship(back_populates="diagnoses")
 
 
 class KnowledgeChunk(TimestampMixin, Base):

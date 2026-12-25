@@ -9,10 +9,13 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.domain.risco import NivelRisco
+from app.domain.texto import normalizar
 
 ANO_MINIMO = 1950
 ANO_MAXIMO = 2100
 MAX_CAUSAS = 3
+# Demo aberta: limita quantos carros cada conta anônima guarda
+MAX_CARROS_POR_USUARIO = 5
 
 NomeCurto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 TextoExplicativo = Annotated[
@@ -35,6 +38,14 @@ class Carro(_Imutavel):
     @property
     def descricao(self) -> str:
         return f"{self.marca} {self.modelo} {self.ano}"
+
+    def mesmo_carro(self, outro: "Carro") -> bool:
+        """Mesma marca, modelo e ano, sem ligar para maiúscula, acento ou espaço."""
+        return self._chave == outro._chave
+
+    @property
+    def _chave(self) -> tuple[str, str, int]:
+        return normalizar(self.marca), normalizar(self.modelo), self.ano
 
 
 class Confianca(StrEnum):
