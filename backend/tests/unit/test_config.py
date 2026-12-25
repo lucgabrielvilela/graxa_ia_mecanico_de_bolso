@@ -16,6 +16,9 @@ def ambiente_limpo(monkeypatch: pytest.MonkeyPatch) -> None:
         "LANGFUSE_PUBLIC_KEY",
         "LANGFUSE_SECRET_KEY",
         "LANGFUSE_BASE_URL",
+        "GEMINI_API_KEY",
+        "GEMINI_MODEL",
+        "GEMINI_FALLBACK_MODEL",
     ):
         monkeypatch.delenv(nome, raising=False)
 
@@ -23,6 +26,7 @@ def ambiente_limpo(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_carrega_configuracao_das_variaveis_de_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("GEMINI_API_KEY", "chave-falsa")
 
     settings = load_settings(env_file=None)
 
@@ -113,4 +117,13 @@ def test_taxa_de_amostragem_fora_de_0_a_1_gera_erro(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("LANGFUSE_SAMPLE_RATE", "1.5")
 
     with pytest.raises(ConfigError, match="LANGFUSE_SAMPLE_RATE"):
+        load_settings(env_file=None)
+
+
+def test_producao_exige_a_chave_do_gemini(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", URL_VALIDA)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
         load_settings(env_file=None)

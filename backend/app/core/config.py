@@ -39,12 +39,30 @@ class Settings(BaseSettings):
     langfuse_base_url: HttpUrl = HttpUrl("https://cloud.langfuse.com")
     langfuse_sample_rate: float = Field(default=1.0, ge=0, le=1)
 
+    # Gemini (LLM): obrigatório em produção
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash"
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    llm_timeout_s: float = Field(default=30, gt=0, le=120)
+    llm_max_output_tokens: int = Field(default=1024, ge=64, le=8192)
+    llm_temperature: float = Field(default=0.2, ge=0, le=2)
+    llm_retries: int = Field(default=2, ge=0, le=5)
+    # Tokens de raciocínio antes de responder. 0 = desligado: a resposta começa bem mais
+    # rápido (RNF09). Aumentar só se a avaliação mostrar que a qualidade precisa.
+    llm_thinking_budget: int = Field(default=0, ge=0, le=24576)
+
     @model_validator(mode="after")
     def _langfuse_precisa_das_duas_chaves(self) -> Self:
         if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):
             raise ValueError(
                 "LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY precisam vir juntas (ou nenhuma)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _producao_precisa_do_gemini(self) -> Self:
+        if self.environment == "production" and self.gemini_api_key is None:
+            raise ValueError("GEMINI_API_KEY é obrigatória em produção")
         return self
 
     @property
