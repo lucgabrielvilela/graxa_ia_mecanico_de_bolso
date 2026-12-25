@@ -34,6 +34,7 @@ ModeloExecutavel = Runnable[LanguageModelInput, BaseMessage]
 Dormir = Callable[[float], Awaitable[None]]
 
 ESPERA_MAXIMA_S = 8.0
+CODIGO_LIMITE_DE_USO = 429
 
 
 class ErroLLM(Exception):
@@ -88,7 +89,7 @@ def _erro_de_rede(cadeia: list[BaseException]) -> bool:
 def classificar_erro(erro: BaseException) -> TipoErro:
     cadeia = _cadeia(erro)
     codigo = _codigo_http(cadeia)
-    if codigo == 429:  # noqa: PLR2004
+    if codigo == CODIGO_LIMITE_DE_USO:
         texto = str(erro).lower()
         diario = any(marca in texto for marca in ("perday", "per day", "daily", "per_day"))
         return TipoErro.COTA_DIARIA if diario else TipoErro.TEMPORARIO
@@ -132,16 +133,18 @@ class ServicoLLM:
     async def gerar(
         self, mensagens: Sequence[BaseMessage], config: RunnableConfig | None = None
     ) -> AIMessage:
-        cota_esgotada_em_todos = True
+        # Se todos os modelos terminaram em 429, é limite de uso, não queda do servidor.
+        # Não depende do texto do erro dizer "por dia": qualquer 429 no fim de tudo conta.
+        limite_de_uso_em_todos = True
         for indice, modelo in enumerate(self._executaveis):
             if indice > 0:
                 logger.warning("LLM: usando o modelo de reserva", extra={"modelo": indice})
             try:
                 return await self._gerar_com_tentativas(modelo, mensagens, config)
             except _FalhaNoModelo as falha:
-                cota_esgotada_em_todos &= falha.tipo is TipoErro.COTA_DIARIA
-        if cota_esgotada_em_todos:
-            raise CotaEsgotada("A cota do dia acabou em todos os modelos")
+                limite_de_uso_em_todos &= falha.limite_de_uso
+        if limite_de_uso_em_todos:
+            raise CotaEsgotada("Limite de uso (429) em todos os modelos")
         raise LLMIndisponivel("Nenhum modelo respondeu")
 
     async def _gerar_com_tentativas(
@@ -163,7 +166,8 @@ class ServicoLLM:
                 if tipo is TipoErro.PERMANENTE:
                     raise ErroDeConfiguracaoLLM(str(erro)) from erro
                 if tipo is TipoErro.COTA_DIARIA or tentativa == self._tentativas:
-                    raise _FalhaNoModelo(tipo) from erro
+                    limite = _codigo_http(_cadeia(erro)) == CODIGO_LIMITE_DE_USO
+                    raise _FalhaNoModelo(limite_de_uso=limite) from erro
                 await self._dormir(self._espera(tentativa))
             else:
                 if not isinstance(resposta, AIMessage):
@@ -179,9 +183,9 @@ class ServicoLLM:
 
 
 class _FalhaNoModelo(Exception):
-    def __init__(self, tipo: TipoErro) -> None:
-        super().__init__(tipo)
-        self.tipo = tipo
+    def __init__(self, *, limite_de_uso: bool) -> None:
+        super().__init__("limite de uso" if limite_de_uso else "falha")
+        self.limite_de_uso = limite_de_uso
 
 
 def criar_servico_llm(settings: Settings) -> ServicoLLM:

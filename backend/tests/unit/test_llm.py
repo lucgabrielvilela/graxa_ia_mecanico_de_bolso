@@ -248,3 +248,22 @@ async def test_resposta_que_nao_e_do_assistente_e_erro(relogio: Relogio) -> None
 
     with pytest.raises(ErroLLM, match="inesperada"):
         await servico.gerar(MENSAGENS)
+
+
+async def test_limite_por_minuto_em_todos_tambem_e_cota_esgotada(relogio: Relogio) -> None:
+    # Não depende do texto do erro dizer "por dia": 429 até o fim em todos é limite de uso
+    principal = ModeloRoteirizado(roteiro=[ErroHTTP(429, "RESOURCE_EXHAUSTED")] * 3)
+    reserva = ModeloRoteirizado(roteiro=[ErroHTTP(429, "RESOURCE_EXHAUSTED")] * 3)
+
+    with pytest.raises(CotaEsgotada):
+        await _servico(principal, reserva, relogio=relogio).gerar(MENSAGENS)
+
+    assert len(principal.chamadas) == 3, "429 sem 'por dia' ainda merece nova tentativa"
+
+
+async def test_429_num_modelo_e_queda_no_outro_e_indisponivel(relogio: Relogio) -> None:
+    principal = ModeloRoteirizado(roteiro=[ErroHTTP(503)] * 3)
+    reserva = ModeloRoteirizado(roteiro=[ErroHTTP(429, "RESOURCE_EXHAUSTED")] * 3)
+
+    with pytest.raises(LLMIndisponivel):
+        await _servico(principal, reserva, relogio=relogio).gerar(MENSAGENS)
