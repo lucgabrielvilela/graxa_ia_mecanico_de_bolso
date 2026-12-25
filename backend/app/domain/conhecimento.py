@@ -15,12 +15,14 @@ e as mesmas seções, nesta ordem (SECOES). O risco é o pior caso que o texto
 cobre: nunca pode ser mais leve que o das regras fixas dos sinais (RNF02).
 """
 
+import hashlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.risco import NivelRisco, Sinal
+from app.domain.texto import normalizar
 
 SECOES = (
     "Sintoma",
@@ -37,6 +39,28 @@ _CABECALHO = re.compile(r"\A---\n(?P<cabecalho>.*?)\n---\n(?P<corpo>.*)\Z", re.D
 _ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _TITULO_SECAO = re.compile(r"^## (.+)$", re.MULTILINE)
 _LINK = re.compile(r"https://\S+")
+
+# Cada seção vira um trecho do RAG; Fontes vai junto como metadado, não como trecho
+SECOES_DO_RAG = SECOES[:-1]
+
+
+@dataclass(frozen=True)
+class Trecho:
+    """Pedaço de um texto que vira um vetor no pgvector."""
+
+    id: str
+    texto_id: str
+    titulo: str
+    categoria: str
+    secao: str
+    risco: NivelRisco
+    conteudo: str
+    fontes: tuple[str, ...]
+
+    @property
+    def hash(self) -> str:
+        # Muda quando o conteúdo muda: a ingestão só recalcula o vetor desses
+        return hashlib.sha256(self.conteudo.encode("utf-8")).hexdigest()
 
 
 class TextoInvalido(ValueError):
@@ -59,6 +83,23 @@ class TextoConhecimento:
     @property
     def fontes(self) -> tuple[str, ...]:
         return tuple(_LINK.findall(self.secoes["Fontes"]))
+
+    def trechos(self) -> tuple[Trecho, ...]:
+        # O título e a seção entram no conteúdo para o vetor saber de que sintoma
+        # o trecho fala ("Causas prováveis" sozinho não diz nada)
+        return tuple(
+            Trecho(
+                id=f"{self.id}#{_slug(secao)}",
+                texto_id=self.id,
+                titulo=self.titulo,
+                categoria=self.categoria,
+                secao=secao,
+                risco=self.risco,
+                conteudo=f"{self.titulo}: {secao}\n\n{self.secoes[secao]}",
+                fontes=self.fontes,
+            )
+            for secao in SECOES_DO_RAG
+        )
 
 
 def ler_texto(conteudo: str, nome: str = "<texto>") -> TextoConhecimento:
@@ -136,3 +177,7 @@ def _ler_secoes(corpo: str, erro: CriarErro) -> dict[str, str]:
     if vazias:
         raise erro(f"seções vazias: {', '.join(vazias)}")
     return secoes
+
+
+def _slug(secao: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", normalizar(secao)).strip("-")
