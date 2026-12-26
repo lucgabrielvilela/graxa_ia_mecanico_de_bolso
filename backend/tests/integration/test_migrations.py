@@ -7,6 +7,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.agents.checkpointer import incluir_no_alembic
 from app.repositories.models import Base
 
 
@@ -39,7 +40,8 @@ def test_modelos_batem_com_as_migracoes(migrated_database_url: str) -> None:
     """Se alguém mudar models.py e esquecer a migração, este teste falha."""
 
     def diferencas(conn: Connection) -> list[object]:
-        return list(compare_metadata(MigrationContext.configure(conn), Base.metadata))
+        contexto = MigrationContext.configure(conn, opts={"include_name": incluir_no_alembic})
+        return list(compare_metadata(contexto, Base.metadata))
 
     async def comparar() -> list[object]:
         engine = create_async_engine(migrated_database_url)

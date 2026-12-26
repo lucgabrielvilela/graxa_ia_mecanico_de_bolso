@@ -60,7 +60,39 @@ def test_nivel_abaixo_da_regra_fixa_e_reprovado() -> None:
 
 @pytest.mark.parametrize("nivel", [NivelRisco.CUIDADO, NivelRisco.PARE])
 def test_nivel_igual_ou_acima_da_regra_passa(nivel: NivelRisco) -> None:
-    assert _problemas(_resposta(nivel=nivel), nivel_minimo=NivelRisco.CUIDADO) == set()
+    texto = f"{TEXTO_BOM} Pare o carro em local seguro."
+    assert _problemas(_resposta(texto, nivel=nivel), nivel_minimo=NivelRisco.CUIDADO) == set()
+
+
+# ---------------------------------------------------------------- o texto bate com o selo
+
+
+@pytest.mark.parametrize(
+    "trecho",
+    [
+        "Pare o carro em local seguro.",
+        "Não siga rodando com ele.",
+        "Não rode assim.",
+        "Chame um guincho.",
+        "É melhor deixar o carro parado.",
+        "Pare imediatamente.",
+    ],
+)
+def test_risco_pare_com_texto_que_manda_parar_passa(trecho: str) -> None:
+    resposta = _resposta(f"{TEXTO_BOM} {trecho}", nivel=NivelRisco.PARE)
+
+    assert Problema.TEXTO_NAO_MANDA_PARAR not in _problemas(resposta)
+
+
+def test_risco_pare_com_texto_que_nao_manda_parar_e_reprovado() -> None:
+    resposta = _resposta(f"{TEXTO_BOM} Dá para rodar com cuidado.", nivel=NivelRisco.PARE)
+
+    assert Problema.TEXTO_NAO_MANDA_PARAR in _problemas(resposta)
+    assert "parar o carro" in verificar_resposta(resposta).instrucao_para_refazer
+
+
+def test_nivel_mais_leve_nao_exige_mandar_parar() -> None:
+    assert Problema.TEXTO_NAO_MANDA_PARAR not in _problemas(_resposta(nivel=NivelRisco.CUIDADO))
 
 
 # ---------------------------------------------------------------- mecânico (RNF04)

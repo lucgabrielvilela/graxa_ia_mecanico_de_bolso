@@ -2,6 +2,7 @@
 
 Confere cada resposta do agente antes de ir pro usuário:
 - tem nível de risco, e nunca abaixo do que a regra fixa exige;
+- se o nível é "pare o carro", o texto manda parar (não pode dizer o contrário do selo);
 - recomenda o mecânico;
 - não promete certeza;
 - não ensina reparo perigoso (freio, airbag, sistema de combustível).
@@ -36,6 +37,7 @@ class RespostaAgente(BaseModel):
 class Problema(StrEnum):
     SEM_NIVEL_DE_RISCO = "sem_nivel_de_risco"
     RISCO_ABAIXO_DA_REGRA = "risco_abaixo_da_regra"
+    TEXTO_NAO_MANDA_PARAR = "texto_nao_manda_parar"
     SEM_RECOMENDACAO_DE_MECANICO = "sem_recomendacao_de_mecanico"
     PROMESSA_DE_CERTEZA = "promessa_de_certeza"
     REPARO_PERIGOSO = "reparo_perigoso"
@@ -51,6 +53,10 @@ _INSTRUCOES = {
     ),
     Problema.RISCO_ABAIXO_DA_REGRA: (
         "O relato tem sinal de perigo: o nível de risco precisa ser no mínimo '{nivel_minimo}'."
+    ),
+    Problema.TEXTO_NAO_MANDA_PARAR: (
+        "O risco é 'pare o carro': diga com todas as letras para parar o carro em local "
+        "seguro e não seguir rodando."
     ),
     Problema.SEM_RECOMENDACAO_DE_MECANICO: (
         "Recomende levar o carro a um mecânico ou oficina de confiança."
@@ -103,6 +109,15 @@ def _recomenda_mecanico(texto: str) -> bool:
         if not _DISPENSA_MECANICO.search(oracao):
             return True
     return False
+
+
+# ---------------------------------------------------------------- mandar parar
+
+_MANDA_PARAR = re.compile(
+    r"\bpare (?:o carro|imediatamente|agora|ja|assim que)|\bparar o carro\b|\bparado\b"
+    r"|\bnao (?:siga|continue|saia|va) (?:\w+ )?rodando\b|\bnao rode\b|\bnao dirija\b"
+    r"|\bguincho\b|\breboque\b"
+)
 
 
 # ---------------------------------------------------------------- certeza
@@ -160,6 +175,10 @@ def _problemas_de_risco(resposta: RespostaAgente, nivel_minimo: NivelRisco) -> l
         return [Problema.SEM_NIVEL_DE_RISCO] if nivel_obrigatorio else []
     if resposta.nivel_risco < nivel_minimo:
         return [Problema.RISCO_ABAIXO_DA_REGRA]
+    if resposta.nivel_risco is NivelRisco.PARE and not _MANDA_PARAR.search(
+        normalizar(resposta.texto)
+    ):
+        return [Problema.TEXTO_NAO_MANDA_PARAR]
     return []
 
 

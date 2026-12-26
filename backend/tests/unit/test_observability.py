@@ -94,3 +94,14 @@ def test_app_manda_os_traces_pendentes_ao_desligar(
         assert not falso.desligado
 
     assert falso.desligado
+
+
+def test_callback_do_langfuse(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    captura = _Captura()
+    monkeypatch.setattr(observability, "CallbackHandler", captura)
+    com_chave = settings.model_copy(update={"langfuse_public_key": "pk-lf-teste"})
+
+    assert observability.callback_langfuse(None, com_chave) is None
+    assert captura.kwargs is None
+    assert observability.callback_langfuse(object(), com_chave) is not None  # type: ignore[arg-type]
+    assert captura.kwargs == {"public_key": "pk-lf-teste"}
