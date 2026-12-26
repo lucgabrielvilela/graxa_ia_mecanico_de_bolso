@@ -1,7 +1,6 @@
 """Postgres + pgvector de verdade, num container criado para os testes (precisa do Docker)."""
 
 import asyncio
-import sys
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
@@ -22,9 +21,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 def pytest_asyncio_loop_factories(
     config: pytest.Config, item: pytest.Item
-) -> Mapping[str, Callable[[], asyncio.AbstractEventLoop]] | None:
-    # O psycopg assíncrono (checkpointer) não roda no ProactorEventLoop do Windows
-    return {"selector": asyncio.SelectorEventLoop} if sys.platform == "win32" else None
+) -> Mapping[str, Callable[[], asyncio.AbstractEventLoop]]:
+    # O psycopg assíncrono (checkpointer) não roda no ProactorEventLoop, o padrão do
+    # Windows. No Linux o SelectorEventLoop já é o padrão: não muda nada no CI.
+    return {"selector": asyncio.SelectorEventLoop}
 
 
 @pytest.fixture(scope="session")
