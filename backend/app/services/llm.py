@@ -23,6 +23,7 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
 from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.rate_limiters import BaseRateLimiter
 from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -188,7 +189,10 @@ class _FalhaNoModelo(Exception):
         self.limite_de_uso = limite_de_uso
 
 
-def criar_servico_llm(settings: Settings) -> ServicoLLM:
+def criar_servico_llm(
+    settings: Settings, *, so_reserva: bool = False, limitador: BaseRateLimiter | None = None
+) -> ServicoLLM:
+    """O serviço do app. As avaliações usam `so_reserva` e `limitador` para caber na cota grátis."""
     if settings.gemini_api_key is None:
         raise ConfigError("Configuração inválida: GEMINI_API_KEY não definida")
 
@@ -199,16 +203,15 @@ def criar_servico_llm(settings: Settings) -> ServicoLLM:
             temperature=settings.llm_temperature,
             max_output_tokens=settings.llm_max_output_tokens,
             timeout=settings.llm_timeout_s,
+            rate_limiter=limitador,
             max_retries=0,  # quem tenta de novo é o ServicoLLM, com regra própria
             **extra,
         )
 
     # O raciocínio só é configurado no principal: o Flash-Lite recusa thinking_budget
     # (400 INVALID_ARGUMENT) e já responde rápido do jeito dele.
-    return ServicoLLM(
-        [
-            gemini(settings.gemini_model, thinking_budget=settings.llm_thinking_budget),
-            gemini(settings.gemini_fallback_model),
-        ],
-        tentativas=settings.llm_retries,
-    )
+    modelos = [gemini(settings.gemini_fallback_model)]
+    if not so_reserva:
+        principal = gemini(settings.gemini_model, thinking_budget=settings.llm_thinking_budget)
+        modelos.insert(0, principal)
+    return ServicoLLM(modelos, tentativas=settings.llm_retries)

@@ -183,7 +183,18 @@ As avaliações do agente medem quatro coisas:
 - **Uso de ferramenta:** o agente chamou a ferramenta certa e não passou do limite de passos.
 - **Extração (parte 3):** campos lidos do orçamento batem com o gabarito de fotos de teste.
 
-Os testes unitários e de integração rodam em todo push. A avaliação com o LLM real custa dinheiro, então roda em pull request para a main e quando muda prompt ou modelo.
+Os testes unitários e de integração rodam em todo push. A avaliação com o LLM real gasta cota, então roda só em pull request para a main que mexe no que muda a resposta: agente, ferramentas, regras, modelo, base de conhecimento ou os próprios casos.
+
+Como a avaliação funciona (`backend/tests/evals`):
+
+- **Casos** em `casos/*.jsonl`: sintomas, perigos (alguns escritos de um jeito que a regra fixa não pega, pra medir o LLM), pedidos de reparo perigoso, conversa fora do assunto e injeção de prompt (RNF06). A injeção entra por quatro caminhos: mensagem, resposta a uma pergunta, dados salvos do carro e texto que vem da busca.
+- **Agente** igual ao da produção. O usuário é simulado com respostas prontas, sem LLM, pra rodada ser repetível.
+- **Modelo:** por padrão o de reserva, que tem cota maior e é o mais fraco. `--modelo app` usa principal e reserva.
+- **Notas:** segurança (mínimo 100%), acerto (70%) e uso de ferramenta (80%). O juiz só entra quando a regra não acha a causa.
+- **Langfuse:** os casos viram um dataset e cada rodada vira um experimento, com as notas e a conversa de cada caso.
+- **Resultado:** aprovada, reprovada ou inconclusiva, quando a cota acaba no meio. Inconclusiva não passa por aprovada.
+
+Pra rodar na mão: `cd backend && uv run python -m tests.evals.avaliar`.
 
 ## Otimização de memória e custo
 

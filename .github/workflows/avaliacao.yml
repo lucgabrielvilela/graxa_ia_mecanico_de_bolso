@@ -1,0 +1,115 @@
+name: Avaliação do agente
+
+# Roda o agente com o Gemini de verdade e confere segurança, acerto e uso de
+# ferramentas (backend/tests/evals). Gasta cota, então só roda no PR que mexe no
+# que muda a resposta: agente, ferramentas, regras, modelo, base ou os casos.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: "reserva (cota maior) ou app (principal + reserva, como na produção)"
+        type: choice
+        options: [reserva, app]
+        default: reserva
+
+permissions:
+  contents: read
+
+# Commit novo no PR cancela a rodada velha, para não gastar cota à toa
+concurrency:
+  group: avaliacao-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  precisa:
+    name: Precisa avaliar?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rodar: ${{ steps.decidir.outputs.rodar }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # no PR o checkout é o merge: HEAD^1 é a main
+          persist-credentials: false
+      - id: decidir
+        env:
+          EVENTO: ${{ github.event_name }}
+          # Só diz se a chave existe; a chave em si não entra neste job
+          TEM_CHAVE: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          if [ "$TEM_CHAVE" != "true" ]; then
+            echo "::warning::Avaliação pulada: falta o segredo GEMINI_API_KEY (PR de fork e do Dependabot não recebem segredos)"
+            echo "rodar=false" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENTO" = "workflow_dispatch" ]; then
+            echo "rodar=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet HEAD^1 HEAD -- \
+            app/agents app/domain app/tools app/services app/core/config.py \
+            knowledge tests/evals uv.lock ../.github/workflows/avaliacao.yml; then
+            echo "::notice::Avaliação pulada: nada que muda a resposta do agente"
+            echo "rodar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rodar=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  avaliar:
+    name: Avaliação do agente
+    needs: precisa
+    if: needs.precisa.outputs.rodar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: graxa
+          POSTGRES_PASSWORD: graxa # banco descartável, só existe durante o job
+          POSTGRES_DB: graxa
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U graxa -d graxa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://graxa:graxa@localhost:5432/graxa
+      ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-build
+      - run: uv run --frozen --no-build alembic upgrade head
+      - name: Põe a base de conhecimento no banco
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: uv run --frozen --no-build python -m scripts.ingerir_conhecimento
+      - name: Avalia
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          MODELO: ${{ inputs.modelo || 'reserva' }}
+          RODADA: ${{ github.event_name }}-${{ github.event.number || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          # Segredo que não existe chega vazio, e a configuração trata vazio como inválido
+          for nome in LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL; do
+            if [ -z "${!nome}" ]; then unset "$nome"; fi
+          done
+          uv run --frozen --no-build python -m tests.evals.avaliar \
+            --modelo "$MODELO" --rodada "$RODADA" --relatorio relatorio.md
+      - name: Mostra o relatório no resumo
+        if: always()
+        run: if [ -f relatorio.md ]; then cat relatorio.md >> "$GITHUB_STEP_SUMMARY"; fi

@@ -2,6 +2,7 @@ import logging
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import tool
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -243,6 +244,16 @@ def test_criar_com_chave_monta_principal_e_reserva(settings: Settings) -> None:
     assert principal.thinking_budget == 0
     # O Flash-Lite recusa thinking_budget com 400: a reserva fica no padrão dela
     assert reserva.thinking_budget is None
+
+
+def test_avaliacao_usa_so_a_reserva_com_freio_de_cota(settings: Settings) -> None:
+    com_chave = settings.model_copy(update={"gemini_api_key": SecretStr("chave-falsa")})
+    limitador = InMemoryRateLimiter(requests_per_second=1)
+
+    servico = criar_servico_llm(com_chave, so_reserva=True, limitador=limitador)
+
+    assert [m.model for m in servico._modelos] == ["gemini-3.5-flash-lite"]  # type: ignore[attr-defined]
+    assert servico._modelos[0].rate_limiter is limitador
 
 
 async def test_resposta_que_nao_e_do_assistente_e_erro(relogio: Relogio) -> None:
