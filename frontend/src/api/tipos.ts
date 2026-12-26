@@ -9,6 +9,7 @@ export type Etapa =
   | "avaliando_risco"
   | "salvando_carro"
   | "buscando_oficinas"
+  | "buscando_preco"
   | "revisando";
 
 export interface RespostaFinal {
@@ -96,3 +97,19 @@ export interface ResultadoOficinas {
 
 /** Onde procurar: a localização do navegador ou um lugar digitado. */
 export type Onde = { lat: number; lon: number } | { lugar: string };
+
+/** Um preço achado numa loja da internet, com o link de onde veio. */
+export interface Oferta {
+  titulo: string;
+  loja: string;
+  url: string;
+  preco: number;
+}
+
+export interface ResultadoPrecos {
+  consulta: string;
+  minimo: number | null;
+  maximo: number | null;
+  ofertas: Oferta[];
+  aviso: string;
+}

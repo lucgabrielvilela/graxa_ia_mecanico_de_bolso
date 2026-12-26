@@ -11,17 +11,17 @@ interface EmBreve {
 
 /** O que ainda vem: aparece no menu, mas não abre nada. */
 const EM_BREVE: EmBreve[] = [
-  { nome: "Busca", descricao: "Preço de peça e serviço na internet", icone: <IconeBusca /> },
   { nome: "Manual do carro", descricao: "O que o manual do teu carro diz", icone: <IconeLivro /> },
 ];
 
 interface Props {
   onMecanico: () => void;
   onOficinas: () => void;
+  onBusca: () => void;
 }
 
 /** A porta de entrada: o expert em destaque e as outras ferramentas embaixo. */
-export function Menu({ onMecanico, onOficinas }: Readonly<Props>) {
+export function Menu({ onMecanico, onOficinas, onBusca }: Readonly<Props>) {
   return (
     <main className="menu">
       <p className="menu-marca">Graxa.ia</p>
@@ -47,6 +47,16 @@ export function Menu({ onMecanico, onOficinas }: Readonly<Props>) {
               <IconeMapa />
               <span className="cartao-nome">Oficinas perto</span>
               <span className="cartao-descricao">As mais próximas de ti, no mapa</span>
+              <span className="cartao-seta">
+                <IconeSeta />
+              </span>
+            </button>
+          </li>
+          <li className="cartao-item">
+            <button type="button" className="cartao cartao-ativo" onClick={onBusca}>
+              <IconeBusca />
+              <span className="cartao-nome">Busca</span>
+              <span className="cartao-descricao">Preço de peça e serviço na internet</span>
               <span className="cartao-seta">
                 <IconeSeta />
               </span>

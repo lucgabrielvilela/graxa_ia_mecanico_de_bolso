@@ -3,9 +3,11 @@ import type {
   Carro,
   Diagnostico,
   EventoChat,
+  Oferta,
   Oficina,
   Onde,
   ResultadoOficinas,
+  ResultadoPrecos,
   ResumoConversa,
   Transcricao,
 } from "./tipos";
@@ -43,6 +45,9 @@ export function idSeguro(id: string): string {
   return id;
 }
 
+export const AVISO_DE_PRECO =
+  "Preços achados em lojas na internet, sem frete nem mão de obra. Peça orçamento em mais de um lugar.";
+
 // Elemento do OpenStreetMap: é com ele que a tela monta o link do mapa
 const ID_DO_MAPA = /^(node|way|relation)\/\d{1,15}$/;
 
@@ -68,6 +73,26 @@ function oficinaSegura(bruta: unknown): Oficina | null {
     endereco: textoOuNulo(o.endereco),
     telefone: textoOuNulo(o.telefone),
     horario: textoOuNulo(o.horario),
+  };
+}
+
+/** Só passa oferta com link http(s) de verdade e preço que é número: o resto é descartado. */
+function ofertaSegura(bruta: unknown): Oferta | null {
+  if (typeof bruta !== "object" || bruta === null) return null;
+  const { titulo, loja, url, preco } = bruta as Record<string, unknown>;
+  if (typeof url !== "string" || typeof preco !== "number" || !Number.isFinite(preco) || preco <= 0) return null;
+  let endereco: URL;
+  try {
+    endereco = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!["http:", "https:"].includes(endereco.protocol)) return null;
+  return {
+    titulo: textoOuNulo(titulo) ?? "Sem título",
+    loja: textoOuNulo(loja) ?? endereco.hostname,
+    url: endereco.href,
+    preco,
   };
 }
 
@@ -168,6 +193,26 @@ export class ClienteApi {
       lugar: textoOuNulo(bruto.lugar),
       raio_m: typeof bruto.raio_m === "number" ? bruto.raio_m : 0,
       oficinas: lista.map(oficinaSegura).filter((o): o is Oficina => o !== null),
+    };
+  }
+
+  /** Preço de peça ou serviço achado em lojas na internet (Tavily), com a fonte de cada um. */
+  async precos(item: string, carro?: string): Promise<ResultadoPrecos> {
+    const params = new URLSearchParams({ item });
+    if (carro) params.set("carro", carro);
+    const bruto = await this.json<{ consulta?: unknown; ofertas?: unknown; aviso?: unknown }>(
+      `/api/precos?${params.toString()}`,
+    );
+    const lista = Array.isArray(bruto.ofertas) ? bruto.ofertas : [];
+    const ofertas = lista.map(ofertaSegura).filter((o): o is Oferta => o !== null);
+    // A faixa sai das ofertas que passaram, não do número que veio pronto
+    const precos = ofertas.map((o) => o.preco);
+    return {
+      consulta: textoOuNulo(bruto.consulta) ?? item,
+      minimo: precos.length ? Math.min(...precos) : null,
+      maximo: precos.length ? Math.max(...precos) : null,
+      ofertas,
+      aviso: textoOuNulo(bruto.aviso) ?? AVISO_DE_PRECO,
     };
   }
 

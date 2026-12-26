@@ -16,10 +16,14 @@ import { Mensagens } from "./componentes/Mensagens";
 import { Menu } from "./componentes/Menu";
 import { Viagem } from "./componentes/Viagem";
 
-// O mapa (Leaflet) só baixa quando alguém abre a tela de oficinas
+// As ferramentas só baixam quando alguém abre (o mapa do Leaflet é pesado)
 const TelaOficinas = lazy(() => import("./oficinas/TelaOficinas"));
+const TelaBusca = lazy(() => import("./busca/TelaBusca"));
 
 type Painel = "historico" | "zerar" | null;
+/** As telas do menu além do chat: cada uma tem o seu ?tela= no endereço. */
+type Ferramenta = "oficinas" | "busca";
+const FERRAMENTAS: readonly string[] = ["oficinas", "busca"] satisfies Ferramenta[];
 
 interface Props {
   /** Os testes passam um cliente com fetch falso; no app, ele é criado aqui. */
@@ -27,7 +31,6 @@ interface Props {
 }
 
 const ENDERECO_DO_CHAT = "?tela=mecanico";
-const ENDERECO_DAS_OFICINAS = "?tela=oficinas";
 
 /** A tela aberta fica no endereço: voltar, avançar e recarregar funcionam. */
 function conversaDoEndereco(): string | null {
@@ -38,13 +41,14 @@ function telaNoEndereco(): string | null {
   return new URLSearchParams(globalThis.location.search).get("tela");
 }
 
-function oficinasNoEndereco(): boolean {
-  return !conversaDoEndereco() && telaNoEndereco() === "oficinas";
+function ferramentaNoEndereco(): Ferramenta | null {
+  const tela = telaNoEndereco() ?? "";
+  return !conversaDoEndereco() && FERRAMENTAS.includes(tela) ? (tela as Ferramenta) : null;
 }
 
 /** Sem nada no endereço, é o menu inicial. */
 function menuNoEndereco(): boolean {
-  return !conversaDoEndereco() && !["mecanico", "oficinas"].includes(telaNoEndereco() ?? "");
+  return !conversaDoEndereco() && !["mecanico", ...FERRAMENTAS].includes(telaNoEndereco() ?? "");
 }
 
 function enderecoDa(conversa: string | null): string {
@@ -59,7 +63,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
   const [conversas, setConversas] = useState<ResumoConversa[]>([]);
   const [erroConversas, setErroConversas] = useState<string | null>(null);
   const [noMenu, setNoMenu] = useState(menuNoEndereco);
-  const [nasOficinas, setNasOficinas] = useState(oficinasNoEndereco);
+  const [ferramenta, setFerramenta] = useState(ferramentaNoEndereco);
   /** De onde o carro partiu, enquanto ele vai do menu pro chat. */
   const [viagem, setViagem] = useState<DOMRect | null>(null);
   const farol = useFarol();
@@ -100,7 +104,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     const seguirEndereco = () => {
       const conversa = conversaDoEndereco();
       setNoMenu(menuNoEndereco());
-      setNasOficinas(oficinasNoEndereco());
+      setFerramenta(ferramentaNoEndereco());
       setViagem(null);
       setMenuAberto(false);
       setPainel(null);
@@ -123,13 +127,13 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
   }, [estado.conversa]);
 
   const irPara = (conversa: string | null) => {
-    if (noMenu || nasOficinas || conversa !== conversaDoEndereco()) {
+    if (noMenu || ferramenta || conversa !== conversaDoEndereco()) {
       globalThis.history.pushState(null, "", enderecoDa(conversa));
     }
     if (conversa) void abrir(conversa);
     else nova();
     setNoMenu(false);
-    setNasOficinas(false);
+    setFerramenta(null);
     setMenuAberto(false);
     setPainel(null);
   };
@@ -141,10 +145,10 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     else irPara(null);
   };
 
-  const abrirOficinas = () => {
-    globalThis.history.pushState(null, "", ENDERECO_DAS_OFICINAS);
+  const abrirFerramenta = (qual: Ferramenta) => {
+    globalThis.history.pushState(null, "", `?tela=${qual}`);
     setNoMenu(false);
-    setNasOficinas(true);
+    setFerramenta(qual);
   };
 
   const irProMenu = () => {
@@ -152,7 +156,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     globalThis.history.pushState(null, "", globalThis.location.pathname);
     nova();
     setNoMenu(true);
-    setNasOficinas(false);
+    setFerramenta(null);
     setMenuAberto(false);
   };
 
@@ -181,27 +185,47 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
 
   return (
     <div className={classes.filter(Boolean).join(" ")}>
-      {noMenu && <Menu onMecanico={partir} onOficinas={abrirOficinas} />}
+      {noMenu && (
+        <Menu
+          onMecanico={partir}
+          onOficinas={() => {
+            abrirFerramenta("oficinas");
+          }}
+          onBusca={() => {
+            abrirFerramenta("busca");
+          }}
+        />
+      )}
 
-      {nasOficinas && (
+      {ferramenta && (
         <Suspense
           fallback={
             <p className="oficinas-carregando" role="status">
-              Abrindo o mapa…
+              Abrindo…
             </p>
           }
         >
-          <TelaOficinas
-            cliente={cliente}
-            onVoltar={irProMenu}
-            onExpert={() => {
-              irPara(null);
-            }}
-          />
+          {ferramenta === "oficinas" ? (
+            <TelaOficinas
+              cliente={cliente}
+              onVoltar={irProMenu}
+              onExpert={() => {
+                irPara(null);
+              }}
+            />
+          ) : (
+            <TelaBusca
+              cliente={cliente}
+              onVoltar={irProMenu}
+              onExpert={() => {
+                irPara(null);
+              }}
+            />
+          )}
         </Suspense>
       )}
 
-      {!noMenu && !nasOficinas && (
+      {!noMenu && !ferramenta && (
         <>
           <Lateral
             conversas={conversas}

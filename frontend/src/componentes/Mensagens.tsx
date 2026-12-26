@@ -13,6 +13,7 @@ export const TEXTO_DA_ETAPA: Record<Etapa, string> = {
   avaliando_risco: "Avaliando o risco",
   salvando_carro: "Anotando o seu carro",
   buscando_oficinas: "Procurando oficinas no mapa",
+  buscando_preco: "Procurando o preço na internet",
   revisando: "Conferindo a resposta antes de mandar",
 };
 
