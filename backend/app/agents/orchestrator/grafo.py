@@ -74,9 +74,8 @@ recomendação de levar a um mecânico de confiança.
 (e o bairro, se ele disse). Se não souber onde ele está, pergunte a cidade. Nunca \
 invente oficina, endereço, telefone ou nota.
 - Quando o usuário perguntar quanto custa uma peça ou um serviço, ou se um orçamento \
-está caro, chame buscar_preco_peca com a peça e o carro. Passe só a faixa e as lojas \
-que vieram dela, com a fonte, e lembre que é preço de loja na internet, sem frete \
-nem mão de obra.
+está caro, chame buscar_preco_peca com a peça e o carro e siga o que ela disser \
+sobre como mostrar os valores.
 - Se o assunto não for carro, responda curto e com gentileza e volte para o carro.
 
 Regras:
