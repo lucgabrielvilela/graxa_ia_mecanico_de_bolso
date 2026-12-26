@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ArmazenamentoFalso, respostaJson, respostaSSE, servidorFalso } from "../testes.apoio";
-import { CHAVE_TOKEN, ClienteApi, ErroApi, FORA_DO_AR, LIMITE_ACORDAR_MS } from "./cliente";
+import { AVISO_DE_PRECO, CHAVE_TOKEN, ClienteApi, ErroApi, FORA_DO_AR, LIMITE_ACORDAR_MS } from "./cliente";
 import type { EventoChat } from "./tipos";
 
 function montar(rotas: Parameters<typeof servidorFalso>[0], token: string | null = "tk") {
@@ -344,5 +344,73 @@ describe("oficinas", () => {
 
     expect((await cliente.oficinas({ lugar: "x" })).oficinas).toEqual([]);
     await expect(cliente.oficinas({ lugar: "y" })).rejects.toThrow("Não achei esse lugar no mapa.");
+  });
+});
+
+describe("preços", () => {
+  it("manda a peça e o carro, e a faixa sai só das ofertas que passaram", async () => {
+    let url = "";
+    const { cliente } = montar({
+      "GET /api/precos": (u) => {
+        url = u;
+        return respostaJson({
+          consulta: "preço pastilha Uno 2012",
+          minimo: 1,
+          maximo: 99999,
+          aviso: "Preço de loja.",
+          ofertas: [
+            { titulo: "Pastilha Cobreq", loja: "maturo.com.br", url: "https://maturo.com.br/p/1", preco: 67.03 },
+            { titulo: "Pastilha Fras-le", loja: "karhub.com.br", url: "https://karhub.com.br/p/2", preco: 103.63 },
+            { titulo: "golpe", loja: "x", url: "javascript:alert(1)", preco: 1 },
+            { titulo: "relativo", url: "/p/3", preco: 1 },
+            { titulo: "texto", url: "https://a.com.br", preco: "50" },
+            { titulo: "zero", url: "https://a.com.br", preco: 0 },
+            { titulo: "infinito", url: "https://a.com.br", preco: Number.MAX_VALUE * 10 },
+            null,
+          ],
+        });
+      },
+    });
+
+    const resultado = await cliente.precos("pastilha de freio", "Uno 2012");
+
+    expect(new URL(url).search).toBe("?item=pastilha+de+freio&carro=Uno+2012");
+    expect(resultado).toEqual({
+      consulta: "preço pastilha Uno 2012",
+      minimo: 67.03,
+      maximo: 103.63,
+      aviso: "Preço de loja.",
+      ofertas: [
+        { titulo: "Pastilha Cobreq", loja: "maturo.com.br", url: "https://maturo.com.br/p/1", preco: 67.03 },
+        { titulo: "Pastilha Fras-le", loja: "karhub.com.br", url: "https://karhub.com.br/p/2", preco: 103.63 },
+      ],
+    });
+  });
+
+  it("sem carro não manda o carro, e o que faltar ganha um padrão", async () => {
+    let url = "";
+    const { cliente } = montar({
+      "GET /api/precos": (u) => {
+        url = u;
+        return respostaJson({ ofertas: [{ url: "https://www.loja.com.br/x", preco: 10 }] });
+      },
+    });
+
+    const resultado = await cliente.precos("bateria");
+
+    expect(new URL(url).search).toBe("?item=bateria");
+    expect(resultado).toEqual({
+      consulta: "bateria",
+      minimo: 10,
+      maximo: 10,
+      aviso: AVISO_DE_PRECO,
+      ofertas: [{ titulo: "Sem título", loja: "www.loja.com.br", url: "https://www.loja.com.br/x", preco: 10 }],
+    });
+  });
+
+  it("sem lista não tem faixa", async () => {
+    const { cliente } = montar({ "GET /api/precos": () => respostaJson({}) });
+
+    expect(await cliente.precos("x")).toMatchObject({ minimo: null, maximo: null, ofertas: [] });
   });
 });
