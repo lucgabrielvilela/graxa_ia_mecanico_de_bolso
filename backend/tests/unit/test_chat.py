@@ -67,6 +67,21 @@ def test_orquestrador_guarda_sem_alerta_so_pensa() -> None:
     assert [e.dados for e in eventos] == [{"etapa": "pensando"}]
 
 
+def test_orquestrador_anuncia_diagnostico_e_busca_de_oficinas() -> None:
+    chamadas = [
+        {"name": "diagnosticar", "args": {}, "id": "1"},
+        {"name": "buscar_oficinas", "args": {"lugar": "Recife"}, "id": "2"},
+        {"name": "outra", "args": {}, "id": "3"},
+    ]
+    atualizacao = {
+        "messages": [ToolMessage("x", tool_call_id="0"), AIMessage("", tool_calls=chamadas)]
+    }
+
+    eventos = traduzir((), {"orquestrador": atualizacao})
+
+    assert [e.dados["etapa"] for e in eventos] == ["diagnosticando", "buscando_oficinas"]
+
+
 def test_verificador_reprovando_anuncia_revisao() -> None:
     eventos = traduzir((), {"verificador": {"correcao": "faltou o nível de risco"}})
 

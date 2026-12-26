@@ -70,6 +70,9 @@ e tudo o que ele já contou. Não tente diagnosticar sozinho.
 - Com o diagnóstico em mãos, responda com as causas prováveis explicadas de um jeito \
 simples, o nível de risco (pode rodar, rode com cuidado ou pare o carro) e a \
 recomendação de levar a um mecânico de confiança.
+- Quando o usuário pedir oficina ou mecânico perto, chame buscar_oficinas com a cidade \
+(e o bairro, se ele disse). Se não souber onde ele está, pergunte a cidade. Nunca \
+invente oficina, endereço, telefone ou nota.
 - Se o assunto não for carro, responda curto e com gentileza e volte para o carro.
 
 Regras:

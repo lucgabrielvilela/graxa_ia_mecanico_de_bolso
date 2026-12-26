@@ -11,22 +11,25 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.agents.checkpointer import criar_checkpointer
-from app.agents.montagem import Agente, montar_agente
+from app.agents.montagem import Agente, criar_busca_de_oficinas, montar_agente
 from app.api.carros import router as carros_router
 from app.api.conversas import router as conversas_router
 from app.api.health import router as health_router
 from app.api.middleware import RequestContextMiddleware, erro_interno
+from app.api.oficinas import router as oficinas_router
 from app.api.sessao import router as sessao_router
 from app.core.config import Settings, load_settings
 from app.core.logs import configure_logging
 from app.core.observability import VERSAO, callback_langfuse, create_langfuse, init_sentry
 from app.repositories.database import create_engine
 from app.services.limites import Limites
+from app.services.oficinas import BuscaDeOficinas
 
 logger = logging.getLogger(__name__)
 
@@ -36,14 +39,18 @@ def create_app(
     *,
     agente: Agente | None = None,
     checkpointer: Any = None,
+    oficinas: BuscaDeOficinas | None = None,
 ) -> FastAPI:
-    """Monta o app. Os testes passam `agente` e `checkpointer` prontos (LLM falso, em memória)."""
+    """Monta o app. Os testes passam `agente`, `checkpointer` e `oficinas` prontos (sem rede)."""
     settings = settings or load_settings()
     configure_logging(settings)
     init_sentry(settings)
     langfuse = create_langfuse(settings)
     engine = create_engine(settings)
     sessoes = async_sessionmaker(engine, expire_on_commit=False)
+    # Um cliente HTTP só para o OpenStreetMap, reaproveitando as conexões
+    http = httpx.AsyncClient()
+    oficinas = oficinas or criar_busca_de_oficinas(settings, sessoes, http)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -53,12 +60,15 @@ def create_app(
                 app.state.checkpointer = await pilha.enter_async_context(
                     criar_checkpointer(settings)
                 )
-                app.state.agente = montar_agente(settings, sessoes, app.state.checkpointer)
+                app.state.agente = montar_agente(
+                    settings, sessoes, app.state.checkpointer, oficinas=oficinas
+                )
             elif app.state.agente is None:
                 logger.warning("Chat desligado: GEMINI_API_KEY não definida")
             try:
                 yield
             finally:
+                await http.aclose()
                 await engine.dispose()
                 if langfuse is not None:
                     langfuse.shutdown()  # manda os traces que ainda estão na fila
@@ -73,6 +83,7 @@ def create_app(
     app.state.limites = Limites(sessoes, settings)
     app.state.agente = agente
     app.state.checkpointer = checkpointer
+    app.state.oficinas = oficinas
     # Uma mensagem por vez em cada conversa (o servidor roda num processo só)
     app.state.travas = travas
 
@@ -89,4 +100,5 @@ def create_app(
     app.include_router(sessao_router)
     app.include_router(conversas_router)
     app.include_router(carros_router)
+    app.include_router(oficinas_router)
     return app

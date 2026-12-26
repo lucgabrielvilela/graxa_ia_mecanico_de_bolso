@@ -129,6 +129,8 @@ Antes do LLM, a guarda roda as regras fixas de perigo. Depois dele, o verificado
 
 Cada subagente é um grafo menor, com prompt e ferramentas próprias, que o orquestrador chama como se fosse uma ferramenta (padrão supervisor). Assim cada prompt fica curto e cada parte é testada sozinha. Na parte 1 só existe o subagente de diagnóstico; preços e oficinas entram na fase 2 e orçamentos na fase 3, plugados no mesmo orquestrador sem mexer no que já funciona.
 
+Oficinas não viraram subagente: é uma busca só, sem perguntas no meio, então `buscar_oficinas` fica direto no orquestrador. O Nominatim acha o lugar digitado, o Overpass acha as oficinas em 5 km (20 km se achar menos de 3, pra cidade pequena) e a resposta fica 7 dias no cache do Postgres (tabela `external_cache`). O ponto vai arredondado a ~1 km pro mapa e pro cache, então ninguém tem a localização exata guardada. A mesma busca serve a tela "Oficinas perto" pela rota `GET /api/oficinas`, que tem limite de buscas por conta.
+
 | Ferramenta | Quem usa | O que faz | Fase |
 | --- | --- | --- | --- |
 | perguntar\_usuario | Diagnóstico | Pausa o agente e mostra uma pergunta com opções, espera a resposta e continua de onde parou | 1 |
@@ -136,7 +138,7 @@ Cada subagente é um grafo menor, com prompt e ferramentas próprias, que o orqu
 | avaliar\_risco | Diagnóstico | Aplica as regras fixas e devolve pode rodar, cuidado ou pare o carro | 1 |
 | salvar\_carro | Diagnóstico | Grava e lê o perfil do carro e o histórico | 1 |
 | buscar\_preco\_peca | Preços | Busca a peça na web pelo Tavily e devolve faixa de preço com as fontes | 2 |
-| buscar\_oficinas | Oficinas | Busca oficinas perto no OpenStreetMap (Overpass), com distância, endereço e telefone quando houver | 2 |
+| buscar\_oficinas | Orquestrador | Busca oficinas perto no OpenStreetMap (Nominatim + Overpass), com distância, endereço e telefone quando houver | 2 |
 | ler\_orcamento | Orçamentos | Lê a foto com visão e devolve os itens validados por um schema Pydantic | 3 |
 | mascarar\_dados | Orçamentos | Tira nome, CPF, telefone e placa antes de salvar | 3 |
 | salvar\_orcamento | Orçamentos | Guarda os itens confirmados pelo usuário na base da cidade | 3 |
