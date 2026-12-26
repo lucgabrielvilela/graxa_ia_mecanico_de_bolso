@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="luz" cx="0.85" cy="0.1" r="0.9">
+      <stop offset="0" stop-color="#2a3b4d"/>
+      <stop offset="1" stop-color="#0e0f11"/>
+    </radialGradient>
+    <linearGradient id="lataria" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eeeae2"/>
+      <stop offset="1" stop-color="#a9a397"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#luz)"/>
+  <g transform="translate(46 150) scale(1.75)">
+    <path d="M20 80 L20 64 Q20 54 32 52 L72 49 L90 29 Q94 25 100 25 L148 25 Q156 25 161 30 L183 48 L210 52 Q222 54 223 66 L223 76 Q223 80 219 80 L201 80 A21 21 0 0 0 159 80 L83 80 A21 21 0 0 0 41 80 Z" fill="url(#lataria)"/>
+    <path d="M78 47 L93 31 Q95 29 99 29 L118 29 L118 47 Z" fill="#1d252e"/>
+    <path d="M124 29 L146 29 Q152 29 156 33 L173 47 L124 47 Z" fill="#1d252e"/>
+    <path d="M205 56 Q216 57 219 63 L207 62 Z" fill="#fff3cf"/>
+    <circle cx="62" cy="80" r="17" fill="#17181b"/>
+    <circle cx="62" cy="80" r="9" fill="#8cc8ff"/>
+    <circle cx="180" cy="80" r="17" fill="#17181b"/>
+    <circle cx="180" cy="80" r="9" fill="#8cc8ff"/>
+  </g>
+</svg>
