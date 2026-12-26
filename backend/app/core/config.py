@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     llm_retries: int = Field(default=2, ge=0, le=5)
     # Tokens de raciocínio antes de responder. 0 = desligado: a resposta começa bem mais
     # rápido (RNF09). Aumentar só se a avaliação mostrar que a qualidade precisa.
+    # Vale só para o modelo principal: o de reserva (Flash-Lite) recusa o parâmetro.
     llm_thinking_budget: int = Field(default=0, ge=0, le=24576)
 
     # RAG: o modelo de embeddings tem que ser o mesmo na ingestão e na busca.

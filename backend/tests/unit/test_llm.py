@@ -4,6 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import tool
+from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import SecretStr
 
 from app.core.config import ConfigError, Settings
@@ -236,7 +237,12 @@ def test_criar_com_chave_monta_principal_e_reserva(settings: Settings) -> None:
     assert nomes == ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
     assert servico._tentativas == 3
     assert all(m.max_retries == 0 for m in servico._modelos)  # type: ignore[attr-defined]
-    assert all(m.thinking_budget == 0 for m in servico._modelos)  # type: ignore[attr-defined]
+    principal, reserva = servico._modelos
+    assert isinstance(principal, ChatGoogleGenerativeAI)
+    assert isinstance(reserva, ChatGoogleGenerativeAI)
+    assert principal.thinking_budget == 0
+    # O Flash-Lite recusa thinking_budget com 400: a reserva fica no padrão dela
+    assert reserva.thinking_budget is None
 
 
 async def test_resposta_que_nao_e_do_assistente_e_erro(relogio: Relogio) -> None:

@@ -192,18 +192,23 @@ def criar_servico_llm(settings: Settings) -> ServicoLLM:
     if settings.gemini_api_key is None:
         raise ConfigError("Configuração inválida: GEMINI_API_KEY não definida")
 
-    def gemini(modelo: str) -> ChatGoogleGenerativeAI:
+    def gemini(modelo: str, **extra: Any) -> ChatGoogleGenerativeAI:
         return ChatGoogleGenerativeAI(
             model=modelo,
             google_api_key=settings.gemini_api_key,
             temperature=settings.llm_temperature,
             max_output_tokens=settings.llm_max_output_tokens,
             timeout=settings.llm_timeout_s,
-            thinking_budget=settings.llm_thinking_budget,
             max_retries=0,  # quem tenta de novo é o ServicoLLM, com regra própria
+            **extra,
         )
 
+    # O raciocínio só é configurado no principal: o Flash-Lite recusa thinking_budget
+    # (400 INVALID_ARGUMENT) e já responde rápido do jeito dele.
     return ServicoLLM(
-        [gemini(settings.gemini_model), gemini(settings.gemini_fallback_model)],
+        [
+            gemini(settings.gemini_model, thinking_budget=settings.llm_thinking_budget),
+            gemini(settings.gemini_fallback_model),
+        ],
         tentativas=settings.llm_retries,
     )
