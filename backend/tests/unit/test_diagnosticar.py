@@ -146,4 +146,4 @@ async def test_subagente_sem_conclusao() -> None:
         mensagem.text
         == f"{diagnosticar.SEM_CONCLUSAO} Última fala do especialista: Não deu para concluir."
     )
-    assert mensagem.artifact == {"diagnostico": None}
+    assert mensagem.artifact == {"diagnostico": None, "perguntas": []}

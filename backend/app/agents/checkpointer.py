@@ -14,9 +14,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from app.core.config import Settings
 
+TAMANHO_DO_POOL = 5
 TABELAS_DO_CHECKPOINTER = frozenset(
     {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
 )
@@ -37,9 +40,19 @@ def url_do_psycopg(url: str) -> str:
 
 @asynccontextmanager
 async def criar_checkpointer(settings: Settings) -> AsyncIterator[AsyncPostgresSaver]:
-    """Abre a conexão, cria ou migra as tabelas do checkpointer e entrega o saver."""
-    async with AsyncPostgresSaver.from_conn_string(
-        url_do_psycopg(str(settings.database_url))
-    ) as saver:
+    """Abre o pool, cria ou migra as tabelas do checkpointer e entrega o saver.
+
+    Pool, e não uma conexão só: o Neon derruba as conexões quando suspende o banco
+    parado, e o pool testa cada conexão antes de entregar (check_connection).
+    """
+    async with AsyncConnectionPool(
+        url_do_psycopg(str(settings.database_url)),
+        min_size=1,
+        max_size=TAMANHO_DO_POOL,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        check=AsyncConnectionPool.check_connection,
+        open=False,
+    ) as pool:
+        saver = AsyncPostgresSaver(pool)  # type: ignore[arg-type]
         await saver.setup()
         yield saver

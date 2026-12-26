@@ -97,6 +97,8 @@ markers = [
 [tool.coverage.run]
 source = ["app"]
 branch = true
+# O SQLAlchemy async troca de greenlet a cada await no banco: sem isso o coverage perde as linhas depois dele
+concurrency = ["greenlet", "thread"]
 relative_files = true  # caminhos relativos no coverage.xml, que o Sonar exige
 
 [tool.coverage.report]

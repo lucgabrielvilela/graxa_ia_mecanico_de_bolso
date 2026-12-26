@@ -19,15 +19,12 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.agents.checkpointer import criar_checkpointer
-from app.agents.orchestrator.grafo import criar_orquestrador, resposta_do_estado
-from app.agents.subagents.diagnostico import criar_subagente_diagnostico
+from app.agents.montagem import montar_agente
+from app.agents.orchestrator.grafo import resposta_do_estado
 from app.core.config import load_settings
 from app.repositories.database import create_engine
 from app.repositories.models import User
-from app.services.embeddings import criar_servico_embeddings
-from app.services.llm import criar_servico_llm
 from app.services.memoria_do_carro import MemoriaDoCarro
-from app.tools import buscar_conhecimento, diagnosticar, salvar_carro
 from app.tools.config import config_da_conversa
 
 
@@ -51,29 +48,12 @@ async def main(mensagens: list[str], automatico: bool) -> int:
     settings = load_settings()
     engine = create_engine(settings)
     sessoes = async_sessionmaker(engine, expire_on_commit=False)
-    llm = criar_servico_llm(settings)
-    memoria = MemoriaDoCarro(sessoes)
-    buscador = buscar_conhecimento.BuscadorConhecimento(
-        criar_servico_embeddings(settings),
-        sessoes,
-        limite=settings.rag_resultados,
-        similaridade_minima=settings.rag_similaridade_minima,
-    )
-    subagente = criar_subagente_diagnostico(
-        llm,
-        [buscar_conhecimento.criar_ferramenta(buscador), salvar_carro.criar_ferramenta(memoria)],
-    )
     try:
         async with sessoes.begin() as sessao:
             usuario = User()
             sessao.add(usuario)
         async with criar_checkpointer(settings) as checkpointer:
-            grafo = criar_orquestrador(
-                llm,
-                [diagnosticar.criar_ferramenta(subagente, memoria)],
-                memoria,
-                checkpointer=checkpointer,
-            )
+            grafo = montar_agente(settings, sessoes, checkpointer)
             config = config_da_conversa(usuario.id, str(uuid.uuid4()))
             fila = list(mensagens)
             while True:
@@ -100,7 +80,7 @@ async def main(mensagens: list[str], automatico: bool) -> int:
                     print(f"\n!! ALERTA: {resposta.alerta}")
                 risco = resposta.nivel_risco.rotulo if resposta.nivel_risco else "-"
                 print(f"\nGRAXA [{resposta.origem} | risco: {risco}]:\n{resposta.texto}")
-        historico = await memoria.historico(usuario.id)
+        historico = await MemoriaDoCarro(sessoes).historico(usuario.id)
         print(f"\nHistórico salvo: {len(historico)} diagnóstico(s)")
     finally:
         await engine.dispose()

@@ -9,7 +9,7 @@ import logging
 import uuid
 from typing import Any, Protocol
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.agents.subagents.diagnostico import carro_do_estado, diagnostico_do_estado
 from app.domain.models import Diagnostico
 from app.repositories.carros import CarroNaoEncontrado, CarroSalvo
+from app.tools import perguntar_usuario as ferramenta_pergunta
 from app.tools.config import CHAVE_CONVERSA, usuario_da_config
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,20 @@ def formatar(diagnostico: Diagnostico) -> str:
     return "\n".join(linhas)
 
 
+def perguntas_feitas(estado: dict[str, Any]) -> list[dict[str, str]]:
+    """As perguntas do especialista e as respostas do usuário, para a tela mostrar depois."""
+    pares = []
+    for mensagem in estado.get("messages", []):
+        artefato = getattr(mensagem, "artifact", None)
+        if (
+            isinstance(mensagem, ToolMessage)
+            and mensagem.name == ferramenta_pergunta.NOME
+            and isinstance(artefato, dict)
+        ):
+            pares.append({"pergunta": artefato["pergunta"], "resposta": artefato["resposta"]})
+    return pares
+
+
 async def _registrar(
     historico: Historico,
     estado: dict[str, Any],
@@ -96,7 +111,8 @@ def criar_ferramenta(subagente: Runnable[Any, Any], historico: Historico) -> Bas
         diagnostico = diagnostico_do_estado(estado)
         if diagnostico is None:
             ultima = estado["messages"][-1].text if estado.get("messages") else ""
-            return f"{SEM_CONCLUSAO} Última fala do especialista: {ultima}", {"diagnostico": None}
+            artefato_vazio = {"diagnostico": None, "perguntas": perguntas_feitas(estado)}
+            return f"{SEM_CONCLUSAO} Última fala do especialista: {ultima}", artefato_vazio
         carro_id = await _registrar(historico, estado, diagnostico, relato, config)
         texto = formatar(diagnostico)
         if carro_id is not None:
@@ -104,6 +120,7 @@ def criar_ferramenta(subagente: Runnable[Any, Any], historico: Historico) -> Bas
         artefato = {
             "diagnostico": diagnostico.model_dump(mode="json"),
             "carro_id": None if carro_id is None else str(carro_id),
+            "perguntas": perguntas_feitas(estado),
         }
         return texto, artefato
 

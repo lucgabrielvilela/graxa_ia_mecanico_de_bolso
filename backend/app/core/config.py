@@ -63,6 +63,17 @@ class Settings(BaseSettings):
     # Abaixo disso o trecho não tem a ver com a pergunta e não vai pro agente
     rag_similaridade_minima: float = Field(default=0.68, ge=0, le=1)
 
+    # API: de onde o frontend pode chamar (a Vercel em produção)
+    cors_origens: list[str] = ["http://localhost:5173"]
+    # No Render o IP do usuário vem no X-Forwarded-For; local, vem direto da conexão
+    confiar_no_proxy: bool = False
+
+    # Limites por dia da demo aberta (protegem a cota grátis do Gemini)
+    limite_mensagens_por_conta: int = Field(default=30, ge=1)
+    limite_mensagens_por_ip: int = Field(default=100, ge=1)
+    limite_mensagens_global: int = Field(default=400, ge=1)
+    limite_contas_por_ip: int = Field(default=10, ge=1)
+
     @model_validator(mode="after")
     def _langfuse_precisa_das_duas_chaves(self) -> Self:
         if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):
