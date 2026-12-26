@@ -4,11 +4,12 @@ Toda mudança aqui precisa de uma migração nova em alembic/versions.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -48,15 +49,48 @@ class TimestampMixin:
 
 
 class User(TimestampMixin, Base):
-    """Usuário do app. Os dados de login entram quando o tipo de login for decidido."""
+    """Conta anônima, uma por aparelho: sem nome, sem e-mail, sem senha.
+
+    O navegador guarda o token; o banco guarda só o sha256 dele. Quem vê o banco
+    não consegue entrar na conta de ninguém.
+    """
 
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 
     cars: Mapped[list["Car"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
+    conversations: Mapped[list["Conversation"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Conversation(TimestampMixin, Base):
+    """Uma conversa do chat. O id é o thread_id do checkpointer do LangGraph."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_user_id_updated_at", "user_id", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Primeira mensagem, encurtada, para a lista de conversas
+    title: Mapped[str | None] = mapped_column(String(80))
+
+    user: Mapped[User] = relationship(back_populates="conversations")
+
+
+class UsageCounter(Base):
+    """Contador de uso por dia (limites que protegem a cota grátis do Gemini)."""
+
+    __tablename__ = "usage_counters"
+
+    # "usuario:<id>", "ip:<ip>", "sessao-ip:<ip>" ou "global"
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Car(TimestampMixin, Base):
