@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ClienteApi, type OpcoesCliente } from "./api/cliente";
 import type { Diagnostico, EventoChat, RespostaFinal } from "./api/tipos";
@@ -40,7 +40,8 @@ const DIAGNOSTICO: Diagnostico = {
 
 type Rotas = Parameters<typeof servidorFalso>[0];
 
-function abrirApp(rotas: Rotas, opcoes: Partial<OpcoesCliente> = {}) {
+function abrirApp(rotas: Rotas, opcoes: Partial<OpcoesCliente> = {}, endereco = "/?tela=mecanico") {
+  globalThis.history.replaceState(null, "", endereco);
   const servidor = servidorFalso({
     "POST /api/sessao": () => respostaJson({ token: "tk-de-teste-1234567890-abcdefghij" }, 201),
     "GET /api/conversas": () => respostaJson([]),
@@ -62,12 +63,180 @@ function abrirApp(rotas: Rotas, opcoes: Partial<OpcoesCliente> = {}) {
   return { usuario, ...servidor };
 }
 
-describe("tela inicial", () => {
-  it("abre com o carrinho, os exemplos e as conversas salvas", async () => {
+describe("menu inicial", () => {
+  const NO_MENU = { name: "O que o carro precisa hoje?" };
+  const NO_CHAT = { name: "O que o carro tá fazendo?" };
+
+  it("é a primeira tela, e só o mecânico dá pra abrir", () => {
+    abrirApp({}, {}, "/");
+
+    expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getAllByText("Em breve")).toHaveLength(3);
+    expect(screen.queryByLabelText("Mensagem")).not.toBeInTheDocument();
+  });
+
+  it("o mecânico abre o chat, e voltar do navegador traz o menu", async () => {
+    const { usuario } = abrirApp({}, {}, "/");
+
+    await usuario.click(screen.getByRole("button", { name: /Falar com o expert/ }));
+    expect(screen.getByRole("heading", NO_CHAT)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=mecanico");
+
+    act(() => {
+      globalThis.history.back();
+    });
+    expect(await screen.findByRole("heading", NO_MENU)).toBeInTheDocument();
+  });
+
+  it("dá pra voltar pela lateral, e a conversa aberta não vem junto", async () => {
+    const { usuario } = abrirApp(
+      {
+        [`GET /api/conversas/${CONVERSA.id}`]: () =>
+          respostaJson({ mensagens: [{ autor: "usuario", texto: "chiado" }], pergunta_pendente: null, ultima_resposta: null }),
+      },
+      {},
+      `/?conversa=${CONVERSA.id}`,
+    );
+    await screen.findByText("chiado");
+
+    await usuario.click(screen.getByRole("button", { name: "Menu inicial" }));
+    expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("");
+
+    await usuario.click(screen.getByRole("button", { name: /Falar com o expert/ }));
+    expect(screen.getByRole("heading", NO_CHAT)).toBeInTheDocument();
+  });
+
+  it("sair pro menu no meio da resposta não puxa a tela de volta", async () => {
+    const stream = streamControlado();
+    const { usuario } = abrirApp({
+      "POST /api/conversas": () => respostaJson({ id: CONVERSA.id }, 201),
+      [`POST /api/conversas/${CONVERSA.id}/mensagens`]: () => stream.resposta,
+    });
+    await usuario.type(screen.getByLabelText("Mensagem"), "chiado{Enter}");
+    await usuario.click(screen.getByRole("button", { name: "Menu inicial" }));
+
+    act(() => {
+      stream.soltar({ tipo: "resposta", dados: RESPOSTA });
+      stream.fechar();
+    });
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("");
+  });
+});
+
+describe("a viagem do menu até o chat", () => {
+  const preferencia = (menosMovimento: boolean) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: menosMovimento }));
+  };
+  const viajando = () => document.querySelector(".viagem");
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("o carro leva até o chat e some quando estaciona", async () => {
+    preferencia(false);
+    const { usuario } = abrirApp({}, {}, "/");
+
+    await usuario.click(screen.getByRole("button", { name: /Falar com o expert/ }));
+    expect(viajando()).toBeInTheDocument();
+    // Clicar de novo no meio não recomeça nem pula a viagem
+    await usuario.click(screen.getByRole("button", { name: /Falar com o expert/ }));
+    expect(globalThis.location.search).toBe("");
+
+    expect(await screen.findByRole("heading", { name: "O que o carro tá fazendo?" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=mecanico");
+    await waitFor(() => { expect(viajando()).not.toBeInTheDocument(); }, { timeout: 4000 });
+    expect(document.querySelector<HTMLElement>(".app")?.style.getPropertyValue("--pagina")).toBe("");
+  });
+
+  it("mandar mensagem antes de estacionar encerra a viagem", async () => {
+    preferencia(false);
+    const stream = streamControlado();
+    const { usuario } = abrirApp(
+      {
+        "POST /api/conversas": () => respostaJson({ id: CONVERSA.id }, 201),
+        [`POST /api/conversas/${CONVERSA.id}/mensagens`]: () => stream.resposta,
+      },
+      {},
+      "/",
+    );
+
+    await usuario.click(screen.getByRole("button", { name: /Falar com o expert/ }));
+    await usuario.click(await screen.findByRole("button", { name: "A luz do óleo acendeu no painel" }, { timeout: 4000 }));
+
+    await waitFor(() => { expect(viajando()).not.toBeInTheDocument(); }, { timeout: 500 });
+    stream.fechar();
+  });
+
+  it("quem prefere menos movimento vai direto", async () => {
+    preferencia(true);
+    const { usuario } = abrirApp({}, {}, "/");
+
+    await usuario.click(screen.getByRole("button", { name: /Falar com o expert/ }));
+
+    expect(viajando()).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "O que o carro tá fazendo?" })).toBeInTheDocument();
+  });
+});
+
+describe("o carro na barra de escrever", () => {
+  const app = () => document.querySelector(".app");
+  const vaga = () => document.querySelector(".vaga");
+  const rotas = (stream: ReturnType<typeof streamControlado>) => ({
+    "POST /api/conversas": () => respostaJson({ id: CONVERSA.id }, 201),
+    [`POST /api/conversas/${CONVERSA.id}/mensagens`]: () => stream.resposta,
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("aparece na primeira mensagem e pisca o alerta até a resposta chegar", async () => {
+    const stream = streamControlado();
+    const { usuario } = abrirApp(rotas(stream));
+    expect(vaga()).not.toBeInTheDocument();
+
+    await usuario.type(screen.getByLabelText("Mensagem"), "bate seco{Enter}");
+    expect(vaga()).toBeInTheDocument();
+    expect(app()).toHaveClass("alerta");
+
+    act(() => {
+      stream.soltar({ tipo: "resposta", dados: RESPOSTA });
+      stream.fechar();
+    });
+    await waitFor(() => { expect(app()).not.toHaveClass("alerta"); });
+    expect(vaga()).toBeInTheDocument();
+  });
+
+  it("o farol apaga digitando e volta quando a pessoa para", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const { usuario } = abrirApp({});
+
+    await usuario.type(screen.getByLabelText("Mensagem"), "b");
+    expect(app()).toHaveClass("farol-apagado");
+    await waitFor(() => { expect(app()).not.toHaveClass("farol-apagado"); }, { timeout: 2000 });
+  });
+
+  it("com menos movimento, o farol não pisca", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const { usuario } = abrirApp({});
+
+    await usuario.type(screen.getByLabelText("Mensagem"), "b");
+    expect(app()).not.toHaveClass("farol-apagado");
+  });
+});
+
+describe("começo do chat", () => {
+  it("abre com o carro, os exemplos e as conversas salvas", async () => {
     abrirApp({ "GET /api/conversas": () => respostaJson([CONVERSA]) });
 
     expect(screen.getByRole("heading", { name: "O que o carro tá fazendo?" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Carrinho andando" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Carro esportivo cinza" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /Chiado no freio/ })).toBeInTheDocument();
     expect(screen.getByText("hoje")).toBeInTheDocument();
   });
@@ -469,8 +638,7 @@ describe("várias conversas e o endereço", () => {
   });
 
   it("recarregar a página com a conversa no endereço abre ela", async () => {
-    globalThis.history.replaceState(null, "", `/?conversa=${B}`);
-    abrirApp({ [`GET /api/conversas/${B}`]: () => respostaJson(transcricaoB) });
+    abrirApp({ [`GET /api/conversas/${B}`]: () => respostaJson(transcricaoB) }, {}, `/?conversa=${B}`);
 
     expect(await screen.findByText("a luz do óleo acendeu")).toBeInTheDocument();
   });

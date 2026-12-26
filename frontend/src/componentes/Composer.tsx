@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useState } from "react";
 
+import { Esportivo } from "./Esportivo";
 import { IconeEnviar } from "./Icones";
 
 export const MAX_MENSAGEM = 1000;
@@ -7,10 +8,13 @@ export const MAX_MENSAGEM = 1000;
 interface Props {
   ocupado: boolean;
   respondendoPergunta: boolean;
+  /** Com a conversa começada, o carro fica estacionado em cima da barra. */
+  comCarro: boolean;
+  onDigitar: () => void;
   onEnviar: (texto: string) => void;
 }
 
-export function Composer({ ocupado, respondendoPergunta, onEnviar }: Readonly<Props>) {
+export function Composer({ ocupado, respondendoPergunta, comCarro, onDigitar, onEnviar }: Readonly<Props>) {
   const [texto, setTexto] = useState("");
   const vazio = texto.trim() === "";
 
@@ -36,6 +40,11 @@ export function Composer({ ocupado, respondendoPergunta, onEnviar }: Readonly<Pr
         enviar();
       }}
     >
+      {comCarro && (
+        <div className="vaga">
+          <Esportivo />
+        </div>
+      )}
       <div className="composer-caixa">
         <label htmlFor="mensagem" className="so-leitor">
           Mensagem
@@ -50,7 +59,10 @@ export function Composer({ ocupado, respondendoPergunta, onEnviar }: Readonly<Pr
               : "Conta o que o carro está fazendo…"
           }
           value={texto}
-          onChange={(evento) => { setTexto(evento.target.value); }}
+          onChange={(evento) => {
+            setTexto(evento.target.value);
+            onDigitar();
+          }}
           onKeyDown={aoTeclar}
         />
         <button type="submit" className="enviar" disabled={vazio || ocupado} aria-label="Enviar">

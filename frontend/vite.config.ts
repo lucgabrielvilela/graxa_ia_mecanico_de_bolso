@@ -29,7 +29,7 @@ export default defineConfig({
       workbox: {
         // A API nunca passa pelo cache: conversa velha não serve pra nada
         navigateFallbackDenylist: [/^\/api/],
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2}"],
       },
     }),
   ],

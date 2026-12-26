@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 
 import type { Etapa, Pergunta } from "../api/tipos";
 import type { Bolha } from "../chat/estado";
-import { Carrinho } from "./Carrinho";
 import { IconeAlerta } from "./Icones";
 import { SeloRisco } from "./SeloRisco";
 import { TextoFormatado } from "./TextoFormatado";
@@ -79,7 +78,6 @@ export function Mensagens({ bolhas, etapa, pergunta, ocupado, onResponder }: Rea
       )}
       {etapa && (
         <div className="pensando" role="status">
-          <Carrinho className="carrinho-mini" />
           <span>{TEXTO_DA_ETAPA[etapa]}</span>
         </div>
       )}

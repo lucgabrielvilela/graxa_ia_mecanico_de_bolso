@@ -43,7 +43,7 @@ A tela é um chat e só: o usuário abre, conversa com o mecânico e manda texto
 
 - **Topo:** um menu simples com três itens, Chat, Histórico e Oficinas próximas.
 - **Chat:** campo de texto, botão de foto (câmera ou galeria), resposta chegando aos poucos, perguntas do agente com botões de opção e o nível de risco destacado em cor.
-- **Animação:** um carrinho andando, desenhado em SVG e animado com CSS, na tela inicial e enquanto o agente pensa. Leve, sem biblioteca de animação nem vídeo.
+- **Animação:** um esportivo cinza modelado em 3D por código e renderizado em imagem (`frontend/carro3d/`). Ele leva o usuário do menu inicial até o chat e fica estacionado em cima do campo de mensagem, com o pisca-alerta ligado enquanto o agente pensa. Leve, sem biblioteca de animação nem vídeo.
 - **Histórico:** lista das conversas anteriores, separadas por carro.
 - **Oficinas próximas:** lista com distância e nota dos usuários do app, que abre no mapa do OpenStreetMap. Entra na fase 2.
 

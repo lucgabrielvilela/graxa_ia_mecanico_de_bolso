@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 0 1500 540">
+  <!-- Pisca-alerta: lanterna de trás e os dois faróis, nas coordenadas de carro.webp (1300x540) -->
+  <defs>
+    <filter id="a" x="-2" y="-4" width="5" height="9"><feGaussianBlur stdDeviation="34"/></filter>
+    <filter id="b" x="-1" y="-2" width="3" height="5"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#ff9a1f" stroke-width="58" filter="url(#a)"><path d="M88 162 L128 165"/><path d="M1060 246 L1110 263"/><path d="M1140 218 L1177 242"/></g>
+    <g stroke="#ffb340" stroke-width="17" filter="url(#b)"><path d="M92 162 L136 166"/><path d="M1040 238 L1112 264"/><path d="M1128 211 L1178 243"/></g>
+  </g>
+</svg>

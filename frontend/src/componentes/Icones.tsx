@@ -61,3 +61,35 @@ export const IconeAlerta = () => (
     <path d="M12 10v5M12 18v.01" />
   </Icone>
 );
+
+export const IconeCasa = () => (
+  <Icone>
+    <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />
+  </Icone>
+);
+
+export const IconeBusca = () => (
+  <Icone>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L21 21" />
+  </Icone>
+);
+
+export const IconeLivro = () => (
+  <Icone>
+    <path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14" />
+  </Icone>
+);
+
+export const IconeMapa = () => (
+  <Icone>
+    <path d="M12 21.5c-4.5-4.5-7-8-7-11.5a7 7 0 0 1 14 0c0 3.5-2.5 7-7 11.5z" />
+    <circle cx="12" cy="10" r="2.6" />
+  </Icone>
+);
+
+export const IconeSeta = () => (
+  <Icone>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icone>
+);

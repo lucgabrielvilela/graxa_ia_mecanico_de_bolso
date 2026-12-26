@@ -1,12 +1,13 @@
 import type { ResumoConversa } from "../api/tipos";
 import { quando } from "../tempo";
-import { IconeChave, IconeFechar, IconeLixeira, IconeMais } from "./Icones";
+import { IconeCasa, IconeChave, IconeFechar, IconeLixeira, IconeMais } from "./Icones";
 
 interface Props {
   conversas: ResumoConversa[];
   atual: string | null;
   aberta: boolean;
   erro: string | null;
+  onMenu: () => void;
   onNova: () => void;
   onAbrir: (id: string) => void;
   onHistorico: () => void;
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export function Lateral(props: Readonly<Props>) {
-  const { conversas, atual, aberta, erro, onNova, onAbrir, onHistorico, onZerar, onFechar } = props;
+  const { conversas, atual, aberta, erro, onMenu, onNova, onAbrir, onHistorico, onZerar, onFechar } = props;
   return (
     <>
       <button
@@ -62,6 +63,10 @@ export function Lateral(props: Readonly<Props>) {
         </ul>
 
         <div className="lateral-pe">
+          <button type="button" className="acao-lateral" onClick={onMenu}>
+            <IconeCasa />
+            Menu inicial
+          </button>
           <button type="button" className="acao-lateral" onClick={onHistorico}>
             <IconeChave />
             Meus carros e histórico

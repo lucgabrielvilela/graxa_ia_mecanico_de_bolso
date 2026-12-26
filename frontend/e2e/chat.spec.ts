@@ -55,7 +55,12 @@ test("conversa com pergunta e resposta com o nível de risco", async ({ page }, 
   await apiFalsa(page);
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "O que o carro tá fazendo?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "O que o carro precisa hoje?" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("0-menu.png") });
+  await page.getByRole("button", { name: "Falar com o expert" }).click();
+
+  // A viagem do carro leva uns 2 s, e até 4 s num computador ocupado
+  await expect(page.getByRole("heading", { name: "O que o carro tá fazendo?" })).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: info.outputPath("1-inicio.png") });
 
   await page.getByLabel("Mensagem").fill("Meu gol 2015 bate seco na roda da frente quando passo em buraco");
@@ -70,6 +75,39 @@ test("conversa com pergunta e resposta com o nível de risco", async ({ page }, 
   await expect(resposta.getByText("Rode com cuidado")).toBeVisible();
   await expect(resposta.locator("strong", { hasText: "Bieletas" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("3-resposta.png") });
+});
+
+test("o carro sai do menu e estaciona no meio do chat", async ({ page }) => {
+  await apiFalsa(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Falar com o expert" }).click();
+  await expect(page.locator(".viagem")).toBeVisible();
+
+  await expect(page.locator(".viagem")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".inicio .cena")).toBeVisible();
+  const fora = await page.evaluate(() => {
+    const meio = (seletor: string) => {
+      const r = document.querySelector(seletor)?.getBoundingClientRect();
+      return r ? r.x + r.width / 2 : NaN;
+    };
+    return Math.abs(meio(".inicio .cena") - meio(".inicio h1"));
+  });
+  expect(fora).toBeLessThan(1);
+});
+
+test("na primeira mensagem o carro aparece estacionado em cima da barra", async ({ page }) => {
+  await apiFalsa(page);
+  await page.goto("/?tela=mecanico");
+  await page.getByLabel("Mensagem").fill("bate seco na roda");
+  await page.getByLabel("Mensagem").press("Enter");
+
+  await expect(page.locator(".vaga")).toBeVisible();
+  const { roda, barra, carro, texto } = await page.evaluate(() => {
+    const r = (seletor: string) => document.querySelector(seletor)?.getBoundingClientRect() ?? new DOMRect();
+    return { roda: r(".vaga .roda-frente").bottom, barra: r(".composer-caixa").top, carro: r(".vaga").left, texto: r("#mensagem").left };
+  });
+  expect(Math.abs(roda - barra)).toBeLessThan(4);
+  expect(Math.abs(carro - texto)).toBeLessThan(12);
 });
 
 test("o app instala como PWA", async ({ page }) => {
@@ -87,7 +125,7 @@ test("mensagem gigante rola dentro do chat e não esconde o resto da tela", asyn
   await apiFalsa(page);
   // Janela baixa: a mensagem (até 1000 caracteres) passa da altura do chat em qualquer tela
   await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 480 });
-  await page.goto("/");
+  await page.goto("/?tela=mecanico");
   const gigante = "o carro faz um barulho estranho quando ligo de manhã ".repeat(13) + "a".repeat(300);
 
   await page.getByLabel("Mensagem").fill(gigante);
