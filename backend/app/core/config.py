@@ -74,6 +74,22 @@ class Settings(BaseSettings):
     limite_mensagens_global: int = Field(default=400, ge=1)
     limite_contas_por_ip: int = Field(default=10, ge=1)
 
+    # Oficinas perto (OpenStreetMap). Os servidores públicos são grátis, com regra de uso justo.
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+    overpass_urls: list[str] = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    ]
+    mapa_timeout_s: float = Field(default=25, gt=0, le=60)
+    # Começa perto; se achar pouca oficina, abre para o raio máximo (cidade pequena)
+    oficinas_raio_m: int = Field(default=5000, ge=500, le=50000)
+    oficinas_raio_maximo_m: int = Field(default=20000, ge=500, le=50000)
+    oficinas_minimo: int = Field(default=3, ge=1, le=20)
+    oficinas_resultados: int = Field(default=10, ge=1, le=50)
+    oficinas_cache_dias: int = Field(default=7, ge=1, le=90)
+    limite_buscas_por_conta: int = Field(default=20, ge=1)
+    limite_buscas_global: int = Field(default=500, ge=1)
+
     @model_validator(mode="after")
     def _langfuse_precisa_das_duas_chaves(self) -> Self:
         if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):

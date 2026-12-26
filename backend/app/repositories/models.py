@@ -5,6 +5,7 @@ Toda mudança aqui precisa de uma migração nova em alembic/versions.
 
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -91,6 +92,20 @@ class UsageCounter(Base):
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ExternalCache(Base):
+    """Resposta de serviço de fora (OpenStreetMap, e depois o Tavily) guardada por uns dias.
+
+    As regras de uso do OpenStreetMap pedem cache, e assim a mesma busca não sai duas vezes.
+    """
+
+    __tablename__ = "external_cache"
+
+    # "oficinas:<lat>,<lon>:<raio>", "lugar:<texto>"...
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class Car(TimestampMixin, Base):

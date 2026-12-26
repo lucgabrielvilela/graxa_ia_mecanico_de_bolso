@@ -24,7 +24,13 @@ from pydantic import BaseModel
 
 from app.agents.montagem import Agente
 from app.agents.orchestrator.grafo import resposta_do_estado
-from app.tools import avaliar_risco, buscar_conhecimento, diagnosticar, salvar_carro
+from app.tools import (
+    avaliar_risco,
+    buscar_conhecimento,
+    buscar_oficinas,
+    diagnosticar,
+    salvar_carro,
+)
 from app.tools.config import config_da_conversa
 
 logger = logging.getLogger(__name__)
@@ -46,6 +52,7 @@ class Etapa(StrEnum):
     CONSULTANDO_BASE = "consultando_base"
     AVALIANDO_RISCO = "avaliando_risco"
     SALVANDO_CARRO = "salvando_carro"
+    BUSCANDO_OFICINAS = "buscando_oficinas"
     REVISANDO = "revisando"
 
 
@@ -66,6 +73,12 @@ _ETAPA_DA_FERRAMENTA = {
     buscar_conhecimento.NOME: Etapa.CONSULTANDO_BASE,
     avaliar_risco.NOME: Etapa.AVALIANDO_RISCO,
     salvar_carro.NOME: Etapa.SALVANDO_CARRO,
+}
+
+
+_ETAPA_DO_ORQUESTRADOR = {
+    diagnosticar.NOME: Etapa.DIAGNOSTICANDO,
+    buscar_oficinas.NOME: Etapa.BUSCANDO_OFICINAS,
 }
 
 
@@ -94,10 +107,10 @@ def _do_orquestrador(no: str, atualizacao: Any) -> list[Evento]:
             eventos.append(Evento(tipo=TipoEvento.ALERTA, dados={"texto": atualizacao["alerta"]}))
         eventos.append(_etapa(Etapa.PENSANDO))
     for mensagem in _mensagens(atualizacao):
-        if isinstance(mensagem, AIMessage) and any(
-            c["name"] == diagnosticar.NOME for c in mensagem.tool_calls
-        ):
-            eventos.append(_etapa(Etapa.DIAGNOSTICANDO))
+        if not isinstance(mensagem, AIMessage):
+            continue
+        chamadas = {c["name"] for c in mensagem.tool_calls}
+        eventos.extend(_etapa(e) for nome, e in _ETAPA_DO_ORQUESTRADOR.items() if nome in chamadas)
     if no == "verificador" and atualizacao.get("correcao"):
         eventos.append(_etapa(Etapa.REVISANDO))
     if atualizacao.get("resposta"):
