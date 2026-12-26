@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
 import { podeViajar } from "./animar";
 import { ClienteApi, ErroApi, FORA_DO_AR } from "./api/cliente";
@@ -16,6 +16,9 @@ import { Mensagens } from "./componentes/Mensagens";
 import { Menu } from "./componentes/Menu";
 import { Viagem } from "./componentes/Viagem";
 
+// O mapa (Leaflet) só baixa quando alguém abre a tela de oficinas
+const TelaOficinas = lazy(() => import("./oficinas/TelaOficinas"));
+
 type Painel = "historico" | "zerar" | null;
 
 interface Props {
@@ -24,15 +27,24 @@ interface Props {
 }
 
 const ENDERECO_DO_CHAT = "?tela=mecanico";
+const ENDERECO_DAS_OFICINAS = "?tela=oficinas";
 
 /** A tela aberta fica no endereço: voltar, avançar e recarregar funcionam. */
 function conversaDoEndereco(): string | null {
   return new URLSearchParams(globalThis.location.search).get("conversa");
 }
 
+function telaNoEndereco(): string | null {
+  return new URLSearchParams(globalThis.location.search).get("tela");
+}
+
+function oficinasNoEndereco(): boolean {
+  return !conversaDoEndereco() && telaNoEndereco() === "oficinas";
+}
+
 /** Sem nada no endereço, é o menu inicial. */
 function menuNoEndereco(): boolean {
-  return !conversaDoEndereco() && new URLSearchParams(globalThis.location.search).get("tela") !== "mecanico";
+  return !conversaDoEndereco() && !["mecanico", "oficinas"].includes(telaNoEndereco() ?? "");
 }
 
 function enderecoDa(conversa: string | null): string {
@@ -47,6 +59,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
   const [conversas, setConversas] = useState<ResumoConversa[]>([]);
   const [erroConversas, setErroConversas] = useState<string | null>(null);
   const [noMenu, setNoMenu] = useState(menuNoEndereco);
+  const [nasOficinas, setNasOficinas] = useState(oficinasNoEndereco);
   /** De onde o carro partiu, enquanto ele vai do menu pro chat. */
   const [viagem, setViagem] = useState<DOMRect | null>(null);
   const farol = useFarol();
@@ -87,6 +100,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     const seguirEndereco = () => {
       const conversa = conversaDoEndereco();
       setNoMenu(menuNoEndereco());
+      setNasOficinas(oficinasNoEndereco());
       setViagem(null);
       setMenuAberto(false);
       setPainel(null);
@@ -109,10 +123,13 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
   }, [estado.conversa]);
 
   const irPara = (conversa: string | null) => {
-    if (noMenu || conversa !== conversaDoEndereco()) globalThis.history.pushState(null, "", enderecoDa(conversa));
+    if (noMenu || nasOficinas || conversa !== conversaDoEndereco()) {
+      globalThis.history.pushState(null, "", enderecoDa(conversa));
+    }
     if (conversa) void abrir(conversa);
     else nova();
     setNoMenu(false);
+    setNasOficinas(false);
     setMenuAberto(false);
     setPainel(null);
   };
@@ -124,11 +141,18 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     else irPara(null);
   };
 
+  const abrirOficinas = () => {
+    globalThis.history.pushState(null, "", ENDERECO_DAS_OFICINAS);
+    setNoMenu(false);
+    setNasOficinas(true);
+  };
+
   const irProMenu = () => {
     setViagem(null);
     globalThis.history.pushState(null, "", globalThis.location.pathname);
     nova();
     setNoMenu(true);
+    setNasOficinas(false);
     setMenuAberto(false);
   };
 
@@ -157,9 +181,27 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
 
   return (
     <div className={classes.filter(Boolean).join(" ")}>
-      {noMenu ? (
-        <Menu onMecanico={partir} />
-      ) : (
+      {noMenu && <Menu onMecanico={partir} onOficinas={abrirOficinas} />}
+
+      {nasOficinas && (
+        <Suspense
+          fallback={
+            <p className="oficinas-carregando" role="status">
+              Abrindo o mapa…
+            </p>
+          }
+        >
+          <TelaOficinas
+            cliente={cliente}
+            onVoltar={irProMenu}
+            onExpert={() => {
+              irPara(null);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {!noMenu && !nasOficinas && (
         <>
           <Lateral
             conversas={conversas}

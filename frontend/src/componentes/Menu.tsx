@@ -13,11 +13,15 @@ interface EmBreve {
 const EM_BREVE: EmBreve[] = [
   { nome: "Busca", descricao: "Preço de peça e serviço na internet", icone: <IconeBusca /> },
   { nome: "Manual do carro", descricao: "O que o manual do teu carro diz", icone: <IconeLivro /> },
-  { nome: "Oficinas perto", descricao: "As mais próximas de ti, no mapa", icone: <IconeMapa /> },
 ];
 
-/** A porta de entrada: o expert em destaque e o que ainda vem embaixo. */
-export function Menu({ onMecanico }: Readonly<{ onMecanico: () => void }>) {
+interface Props {
+  onMecanico: () => void;
+  onOficinas: () => void;
+}
+
+/** A porta de entrada: o expert em destaque e as outras ferramentas embaixo. */
+export function Menu({ onMecanico, onOficinas }: Readonly<Props>) {
   return (
     <main className="menu">
       <p className="menu-marca">Graxa.ia</p>
@@ -37,7 +41,17 @@ export function Menu({ onMecanico }: Readonly<{ onMecanico: () => void }>) {
           </span>
         </button>
 
-        <ul className="cartoes" aria-label="Em breve">
+        <ul className="cartoes" aria-label="Outras ferramentas">
+          <li className="cartao-item">
+            <button type="button" className="cartao cartao-ativo" onClick={onOficinas}>
+              <IconeMapa />
+              <span className="cartao-nome">Oficinas perto</span>
+              <span className="cartao-descricao">As mais próximas de ti, no mapa</span>
+              <span className="cartao-seta">
+                <IconeSeta />
+              </span>
+            </button>
+          </li>
           {EM_BREVE.map(({ nome, descricao, icone }) => (
             <li key={nome} className="cartao">
               {icone}

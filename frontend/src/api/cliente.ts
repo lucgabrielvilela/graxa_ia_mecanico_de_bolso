@@ -3,6 +3,9 @@ import type {
   Carro,
   Diagnostico,
   EventoChat,
+  Oficina,
+  Onde,
+  ResultadoOficinas,
   ResumoConversa,
   Transcricao,
 } from "./tipos";
@@ -38,6 +41,34 @@ export class ErroApi extends Error {
 export function idSeguro(id: string): string {
   if (!UUID.test(id)) throw new ErroApi(0, RESPOSTA_ESTRANHA);
   return id;
+}
+
+// Elemento do OpenStreetMap: é com ele que a tela monta o link do mapa
+const ID_DO_MAPA = /^(node|way|relation)\/\d{1,15}$/;
+
+function textoOuNulo(valor: unknown): string | null {
+  return typeof valor === "string" && valor.trim() ? valor : null;
+}
+
+/** Só passa oficina com id do mapa e coordenada de verdade: o resto é descartado. */
+function oficinaSegura(bruta: unknown): Oficina | null {
+  if (typeof bruta !== "object" || bruta === null) return null;
+  const o = bruta as Record<string, unknown>;
+  const { id, nome, lat, lon } = o;
+  if (typeof id !== "string" || !ID_DO_MAPA.test(id) || typeof nome !== "string") return null;
+  if (typeof lat !== "number" || typeof lon !== "number") return null;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return {
+    id,
+    nome,
+    lat,
+    lon,
+    tipo: textoOuNulo(o.tipo) ?? "oficina",
+    distancia: textoOuNulo(o.distancia) ?? "",
+    endereco: textoOuNulo(o.endereco),
+    telefone: textoOuNulo(o.telefone),
+    horario: textoOuNulo(o.horario),
+  };
 }
 
 function tokenSeguro(token: unknown): string {
@@ -121,6 +152,23 @@ export class ClienteApi {
 
   async historico(): Promise<Diagnostico[]> {
     return this.json<Diagnostico[]>("/api/historico");
+  }
+
+  /** Oficinas perto da localização ou de um lugar digitado (OpenStreetMap). */
+  async oficinas(onde: Onde): Promise<ResultadoOficinas> {
+    const params =
+      "lugar" in onde
+        ? new URLSearchParams({ lugar: onde.lugar })
+        : new URLSearchParams({ lat: String(onde.lat), lon: String(onde.lon) });
+    const bruto = await this.json<{ lugar?: unknown; raio_m?: unknown; oficinas?: unknown }>(
+      `/api/oficinas?${params.toString()}`,
+    );
+    const lista = Array.isArray(bruto.oficinas) ? bruto.oficinas : [];
+    return {
+      lugar: textoOuNulo(bruto.lugar),
+      raio_m: typeof bruto.raio_m === "number" ? bruto.raio_m : 0,
+      oficinas: lista.map(oficinaSegura).filter((o): o is Oficina => o !== null),
+    };
   }
 
   /** Começar do zero: apaga a conta e tudo dela no servidor, e esquece o token. */

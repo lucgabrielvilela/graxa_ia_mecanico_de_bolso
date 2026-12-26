@@ -1339,3 +1339,329 @@ button:disabled {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------------ oficinas perto */
+
+.cartao-item {
+  display: grid;
+}
+
+/* O cartão que já abre: mesma peça de vidro, com a luz do farol de leve */
+.cartao-ativo {
+  width: 100%;
+  border-color: rgb(255 230 176 / 0.22);
+  background:
+    radial-gradient(90% 160% at 100% 0%, rgb(255 230 176 / 0.09), transparent 70%),
+    var(--vidro);
+  text-align: left;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.cartao-ativo:hover {
+  border-color: rgb(255 230 176 / 0.5);
+  background-color: var(--vidro-forte);
+}
+
+.cartao-ativo .icone {
+  color: var(--acento);
+}
+
+.cartao-seta {
+  display: grid;
+  color: var(--acento);
+}
+
+.cartao-seta .icone {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s;
+}
+
+.cartao-ativo:hover .cartao-seta .icone {
+  transform: translateX(3px);
+}
+
+.tela-oficinas {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 1180px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 14px max(16px, 3vw) 24px;
+  overflow: hidden auto;
+}
+
+.oficinas-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oficinas-topo h1 {
+  margin: 0;
+  font-size: clamp(24px, 3.6vw, 34px);
+  font-weight: 800;
+  font-variation-settings: "wdth" 118;
+  letter-spacing: -0.015em;
+}
+
+.oficinas-busca {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--vidro);
+}
+
+.botao-localizar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--acento);
+  color: var(--acento-escuro);
+  font-weight: 700;
+}
+
+.botao-localizar .icone {
+  width: 20px;
+  height: 20px;
+}
+
+.oficinas-form button:disabled {
+  opacity: 0.5;
+}
+
+.oficinas-form {
+  display: flex;
+  flex: 1 1 280px;
+  gap: 8px;
+}
+
+.oficinas-form input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.25);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+}
+
+.oficinas-form input::placeholder {
+  color: var(--texto-3);
+}
+
+.oficinas-aviso,
+.oficinas-carregando {
+  margin: 0;
+  color: var(--texto-2);
+  line-height: 1.5;
+}
+
+.oficinas-aviso p {
+  margin: 0 0 8px;
+}
+
+.oficinas-carregando {
+  grid-column: 1 / -1;
+  align-self: center;
+  text-align: center;
+}
+
+.oficinas-erro {
+  padding: 12px 14px;
+  border: 1px solid rgb(255 97 89 / 0.35);
+  border-radius: 12px;
+  background: rgb(255 97 89 / 0.08);
+  color: var(--texto);
+}
+
+.oficinas-resumo {
+  margin: 0;
+  font-weight: 650;
+}
+
+.oficinas-grade {
+  /* Não encolhe dentro da coluna: quem rola é a tela, senão o rodapé sobe por cima */
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+}
+
+/* O CSS do Leaflet chega depois (a tela carrega sob demanda): por isso ".mapa.leaflet-container" */
+.mapa,
+.mapa.leaflet-container {
+  position: sticky;
+  top: 0;
+  height: min(70vh, 620px);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: #15171a;
+  font-family: var(--fonte);
+  overflow: hidden;
+}
+
+/* Os mapas do OpenStreetMap são claros: inverte pro tema escuro sem trocar de fornecedor */
+.mapa .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.35);
+}
+
+.mapa.leaflet-container .leaflet-control-attribution {
+  background: rgb(13 14 16 / 0.75);
+  color: var(--texto-3);
+}
+
+.mapa.leaflet-container .leaflet-control-attribution a {
+  color: var(--texto-2);
+}
+
+.mapa .leaflet-bar a {
+  border-color: var(--borda);
+  background: var(--vidro-solido);
+  color: var(--texto);
+}
+
+.mapa .pino {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--fundo);
+  border-radius: 50%;
+  background: var(--texto);
+  color: var(--fundo);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.6);
+}
+
+.mapa .pino-ativo {
+  background: var(--acento);
+  outline: 3px solid rgb(255 230 176 / 0.35);
+}
+
+.pino-voce {
+  border: 3px solid var(--fundo);
+  border-radius: 50%;
+  background: #8cc8ff;
+  box-shadow: 0 0 0 6px rgb(140 200 255 / 0.25);
+}
+
+.oficinas-lista {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oficina {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--vidro);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.oficina-ativa {
+  border-color: rgb(255 230 176 / 0.5);
+  background: var(--vidro-forte);
+}
+
+.oficina-numero {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--vidro-forte);
+  font-weight: 800;
+}
+
+.oficina-ativa .oficina-numero {
+  background: var(--acento);
+  color: var(--acento-escuro);
+}
+
+.oficina-corpo {
+  display: grid;
+  gap: 3px;
+}
+
+.oficina-corpo p {
+  margin: 0;
+}
+
+.oficina-nome {
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.oficina-info {
+  color: var(--texto-2);
+  font-size: 14.5px;
+}
+
+.oficina-detalhe {
+  color: var(--texto-3);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.oficina-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.oficina-acoes .botao-secundario {
+  display: inline-grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  color: var(--texto);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.oficina-link {
+  padding: 0;
+  color: var(--texto-2);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 860px) {
+  .oficinas-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mapa,
+  .mapa.leaflet-container {
+    position: relative;
+    height: 42vh;
+  }
+
+  .botao-localizar {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
