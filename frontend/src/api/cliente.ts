@@ -19,6 +19,11 @@ const PADRAO_POR_STATUS: Record<number, string> = {
   429: "Chegou no limite de uso de hoje. Volta amanhã!",
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// secrets.token_urlsafe(32) do backend: 43 caracteres de base64 para URL
+const TOKEN = /^[\w-]{20,200}$/;
+const RESPOSTA_ESTRANHA = "A oficina respondeu algo estranho. Tenta de novo.";
+
 export class ErroApi extends Error {
   readonly status: number;
 
@@ -27,6 +32,17 @@ export class ErroApi extends Error {
     this.name = "ErroApi";
     this.status = status;
   }
+}
+
+/** Só um UUID entra na URL: nada de caminho ou parâmetro escondido no id. */
+export function idSeguro(id: string): string {
+  if (!UUID.test(id)) throw new ErroApi(0, RESPOSTA_ESTRANHA);
+  return id;
+}
+
+function tokenSeguro(token: unknown): string {
+  if (typeof token !== "string" || !TOKEN.test(token)) throw new ErroApi(0, RESPOSTA_ESTRANHA);
+  return token;
 }
 
 export interface OpcoesCliente {
@@ -92,11 +108,11 @@ export class ClienteApi {
 
   async criarConversa(): Promise<string> {
     const { id } = await this.json<{ id: string }>("/api/conversas", { method: "POST" });
-    return id;
+    return idSeguro(id);
   }
 
   async verConversa(id: string): Promise<Transcricao> {
-    return this.json<Transcricao>(`/api/conversas/${encodeURIComponent(id)}`);
+    return this.json<Transcricao>(`/api/conversas/${idSeguro(id)}`);
   }
 
   async carros(): Promise<Carro[]> {
@@ -120,7 +136,7 @@ export class ClienteApi {
     aoEvento: (evento: EventoChat) => void,
   ): Promise<void> {
     const resposta = await this.autenticado(
-      `/api/conversas/${encodeURIComponent(conversa)}/mensagens`,
+      `/api/conversas/${idSeguro(conversa)}/mensagens`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,7 +188,8 @@ export class ClienteApi {
   private async novaSessao(): Promise<string> {
     const resposta = await this.comPaciencia("/api/sessao", { method: "POST" });
     if (!resposta.ok) throw await erroDaResposta(resposta);
-    const { token } = (await resposta.json()) as { token: string };
+    const corpo = (await resposta.json()) as { token?: unknown };
+    const token = tokenSeguro(corpo.token);
     this.armazenamento.setItem(CHAVE_TOKEN, token);
     return token;
   }

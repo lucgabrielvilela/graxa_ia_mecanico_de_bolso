@@ -19,15 +19,15 @@ async function apiFalsa(page: Page) {
   const json = (route: Route, corpo: unknown, status = 200) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(corpo) });
 
-  await page.route("**/api/sessao", (route) => json(route, { token: "tk", usuario_id: "u" }, 201));
+  await page.route("**/api/sessao", (route) => json(route, { token: "tk-de-teste-1234567890-abcdefghij", usuario_id: "u" }, 201));
   await page.route("**/api/conversas", (route) =>
     route.request().method() === "POST"
-      ? json(route, { id: "c1" }, 201)
+      ? json(route, { id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }, 201)
       : json(route, mensagens === 0 ? [] : [
-          { id: "c1", titulo: "Gol 2015 batendo na roda", criada_em: new Date().toISOString(), atualizada_em: new Date().toISOString() },
+          { id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", titulo: "Gol 2015 batendo na roda", criada_em: new Date().toISOString(), atualizada_em: new Date().toISOString() },
         ]),
   );
-  await page.route("**/api/conversas/c1/mensagens", async (route) => {
+  await page.route("**/api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens", async (route) => {
     mensagens += 1;
     const corpo =
       mensagens === 1

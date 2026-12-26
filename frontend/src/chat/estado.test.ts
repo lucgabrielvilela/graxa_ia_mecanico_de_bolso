@@ -26,7 +26,7 @@ describe("reduzir", () => {
   it("conversa inteira: alerta, etapa, pergunta, resposta e fim", () => {
     const estado = rodar(
       { tipo: "enviar", texto: "fumaça" },
-      { tipo: "conversa_criada", conversa: "c1" },
+      { tipo: "conversa_criada", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" },
       { tipo: "evento", evento: { tipo: "alerta", dados: { texto: "Pare!" } } },
       { tipo: "evento", evento: { tipo: "etapa", dados: { etapa: "diagnosticando" } } },
       {
@@ -35,7 +35,7 @@ describe("reduzir", () => {
       },
     );
 
-    expect(estado.conversa).toBe("c1");
+    expect(estado.conversa).toBe("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b");
     expect(estado.etapa).toBeNull();
     expect(estado.pergunta?.opcoes).toEqual(["Capô"]);
     expect(estado.bolhas.map((b) => b.autor)).toEqual(["usuario", "alerta", "graxa"]);
@@ -80,17 +80,17 @@ describe("reduzir", () => {
       pergunta_pendente: null,
       ultima_resposta: null,
     };
-    const carregando = rodar({ tipo: "carregando", conversa: "c1" });
+    const carregando = rodar({ tipo: "carregando", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" });
 
-    expect(carregando).toMatchObject({ conversa: "c1", carregando: true, bolhas: [] });
-    expect(reduzir(carregando, { tipo: "aberta", conversa: "c1", transcricao }).bolhas).toHaveLength(1);
+    expect(carregando).toMatchObject({ conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", carregando: true, bolhas: [] });
+    expect(reduzir(carregando, { tipo: "aberta", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", transcricao }).bolhas).toHaveLength(1);
   });
 
   it("transcrição que chega atrasada de outra conversa é ignorada", () => {
     const transcricao: Transcricao = { mensagens: [], pergunta_pendente: null, ultima_resposta: null };
-    const estado = rodar({ tipo: "carregando", conversa: "c2" });
+    const estado = rodar({ tipo: "carregando", conversa: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d" });
 
-    expect(reduzir(estado, { tipo: "aberta", conversa: "c1", transcricao })).toBe(estado);
+    expect(reduzir(estado, { tipo: "aberta", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", transcricao })).toBe(estado);
   });
 
   it("nova conversa zera tudo", () => {
@@ -100,7 +100,7 @@ describe("reduzir", () => {
 
 describe("bolhasDaTranscricao", () => {
   it("a última resposta ganha o selo e a pergunta pendente aparece no fim", () => {
-    const bolhas = bolhasDaTranscricao("c1", {
+    const bolhas = bolhasDaTranscricao("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", {
       mensagens: [
         { autor: "usuario", texto: "chiado" },
         { autor: "graxa", texto: RESPOSTA.texto },
@@ -120,7 +120,7 @@ describe("bolhasDaTranscricao", () => {
   });
 
   it("sem resposta final que bata, nenhuma bolha ganha selo", () => {
-    const bolhas = bolhasDaTranscricao("c1", {
+    const bolhas = bolhasDaTranscricao("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", {
       mensagens: [{ autor: "graxa", texto: "Oi!" }],
       pergunta_pendente: null,
       ultima_resposta: RESPOSTA,

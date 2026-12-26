@@ -21,7 +21,7 @@ const PERGUNTA: EventoChat = {
 };
 
 const CONVERSA = {
-  id: "c1",
+  id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b",
   titulo: "Chiado no freio",
   criada_em: new Date().toISOString(),
   atualizada_em: new Date().toISOString(),
@@ -34,7 +34,7 @@ const DIAGNOSTICO: Diagnostico = {
   sintoma: "chiado ao frear",
   nivel_risco: "rode_com_cuidado",
   causas: [{ nome: "Pastilha gasta", explicacao: "", confianca: "alta", o_que_o_mecanico_verifica: "" }],
-  conversa_id: "c1",
+  conversa_id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b",
   criado_em: new Date().toISOString(),
 };
 
@@ -42,7 +42,7 @@ type Rotas = Parameters<typeof servidorFalso>[0];
 
 function abrirApp(rotas: Rotas, opcoes: Partial<OpcoesCliente> = {}) {
   const servidor = servidorFalso({
-    "POST /api/sessao": () => respostaJson({ token: "tk" }, 201),
+    "POST /api/sessao": () => respostaJson({ token: "tk-de-teste-1234567890-abcdefghij" }, 201),
     "GET /api/conversas": () => respostaJson([]),
     ...rotas,
   });
@@ -89,8 +89,8 @@ describe("conversa", () => {
   it("exemplo → pergunta com opções → resposta com o selo de risco", async () => {
     let mensagens = 0;
     const { usuario, chamadas } = abrirApp({
-      "POST /api/conversas": () => respostaJson({ id: "c1" }, 201),
-      "POST /api/conversas/c1/mensagens": () => {
+      "POST /api/conversas": () => respostaJson({ id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }, 201),
+      "POST /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens": () => {
         mensagens += 1;
         return mensagens === 1
           ? respostaSSE([{ tipo: "etapa", dados: { etapa: "diagnosticando" } }, PERGUNTA])
@@ -117,8 +117,8 @@ describe("conversa", () => {
   it("Enter manda, Shift+Enter quebra a linha", async () => {
     let corpo = "";
     const { usuario } = abrirApp({
-      "POST /api/conversas": () => respostaJson({ id: "c1" }, 201),
-      "POST /api/conversas/c1/mensagens": (_, init) => {
+      "POST /api/conversas": () => respostaJson({ id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }, 201),
+      "POST /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens": (_, init) => {
         corpo = init.body as string;
         return respostaSSE([
           { tipo: "alerta", dados: { texto: "Fumaça: pare o carro." } },
@@ -140,8 +140,8 @@ describe("conversa", () => {
 
   it("o botão de enviar também manda", async () => {
     const { usuario, chamadas } = abrirApp({
-      "POST /api/conversas": () => respostaJson({ id: "c1" }, 201),
-      "POST /api/conversas/c1/mensagens": () => respostaSSE([{ tipo: "resposta", dados: RESPOSTA }]),
+      "POST /api/conversas": () => respostaJson({ id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }, 201),
+      "POST /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens": () => respostaSSE([{ tipo: "resposta", dados: RESPOSTA }]),
     });
 
     expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
@@ -149,13 +149,13 @@ describe("conversa", () => {
     await usuario.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByRole("article")).toBeInTheDocument();
-    expect(chamadas.some((c) => c.caminho === "/api/conversas/c1/mensagens")).toBe(true);
+    expect(chamadas.some((c) => c.caminho === "/api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens")).toBe(true);
   });
 
   it("limite de uso vira uma bolha de erro com a mensagem do servidor", async () => {
     const { usuario } = abrirApp({
-      "POST /api/conversas": () => respostaJson({ id: "c1" }, 201),
-      "POST /api/conversas/c1/mensagens": () => respostaJson({ detail: "Volta amanhã!" }, 429),
+      "POST /api/conversas": () => respostaJson({ id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }, 201),
+      "POST /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens": () => respostaJson({ detail: "Volta amanhã!" }, 429),
     });
 
     await usuario.type(screen.getByLabelText("Mensagem"), "oi{Enter}");
@@ -189,7 +189,7 @@ describe("conversa", () => {
   it("abre uma conversa salva e volta para uma nova", async () => {
     const { usuario } = abrirApp({
       "GET /api/conversas": () => respostaJson([CONVERSA]),
-      "GET /api/conversas/c1": () =>
+      "GET /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b": () =>
         respostaJson({
           mensagens: [
             { autor: "usuario", texto: "chiado" },
@@ -213,7 +213,7 @@ describe("conversa", () => {
   it("conversa que sumiu mostra o erro", async () => {
     const { usuario } = abrirApp({
       "GET /api/conversas": () => respostaJson([CONVERSA]),
-      "GET /api/conversas/c1": () => respostaJson({ detail: "Conversa não encontrada." }, 404),
+      "GET /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b": () => respostaJson({ detail: "Conversa não encontrada." }, 404),
     });
 
     await usuario.click(await screen.findByRole("button", { name: /Chiado no freio/ }));
@@ -256,7 +256,7 @@ describe("histórico", () => {
     const { usuario } = abrirApp({
       "GET /api/carros": () => respostaJson([{ id: "k1", marca: "Fiat", modelo: "Uno", ano: 2012, km: 98000 }]),
       "GET /api/historico": () => respostaJson([DIAGNOSTICO]),
-      "GET /api/conversas/c1": () =>
+      "GET /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b": () =>
         respostaJson({ mensagens: [{ autor: "usuario", texto: "chiado ao frear" }], pergunta_pendente: null, ultima_resposta: null }),
     });
 
@@ -369,7 +369,7 @@ describe("celular", () => {
         "GET /api/conversas": (_, init) => {
           chamadasConversas += 1;
           const token = new Headers(init.headers).get("Authorization");
-          return token === "Bearer tk" && chamadasConversas === 1
+          return token === "Bearer tk-de-teste-1234567890-abcdefghij" && chamadasConversas === 1
             ? respostaJson({ detail: "Sessão inválida" }, 401)
             : respostaJson([]);
         },

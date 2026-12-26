@@ -32,7 +32,7 @@ describe("sessão anônima", () => {
   it("cria a conta na primeira chamada e guarda o token", async () => {
     const { cliente, armazenamento, chamadas } = montar(
       {
-        "POST /api/sessao": () => respostaJson({ token: "novo", usuario_id: "u1" }, 201),
+        "POST /api/sessao": () => respostaJson({ token: "token-novo-0123456789abcdef", usuario_id: "u1" }, 201),
         "GET /api/conversas": () => respostaJson([]),
       },
       null,
@@ -40,15 +40,15 @@ describe("sessão anônima", () => {
 
     await cliente.listarConversas();
 
-    expect(armazenamento.getItem(CHAVE_TOKEN)).toBe("novo");
+    expect(armazenamento.getItem(CHAVE_TOKEN)).toBe("token-novo-0123456789abcdef");
     expect(chamadas.map((c) => `${c.metodo} ${c.caminho}`)).toEqual(["POST /api/sessao", "GET /api/conversas"]);
-    expect(cabecalho(chamadas[1]!.init)).toBe("Bearer novo");
+    expect(cabecalho(chamadas[1]!.init)).toBe("Bearer token-novo-0123456789abcdef");
   });
 
   it("chamadas juntas na abertura criam uma conta só", async () => {
     const { cliente, chamadas } = montar(
       {
-        "POST /api/sessao": () => respostaJson({ token: "novo" }, 201),
+        "POST /api/sessao": () => respostaJson({ token: "token-novo-0123456789abcdef" }, 201),
         "GET /api/conversas": () => respostaJson([]),
         "GET /api/carros": () => respostaJson([]),
       },
@@ -64,7 +64,7 @@ describe("sessão anônima", () => {
     let tentativas = 0;
     const { cliente, armazenamento, aoTrocarSessao } = montar(
       {
-        "POST /api/sessao": () => respostaJson({ token: "novo" }, 201),
+        "POST /api/sessao": () => respostaJson({ token: "token-novo-0123456789abcdef" }, 201),
         "GET /api/historico": (_, init) => {
           tentativas += 1;
           return cabecalho(init) === "Bearer velho"
@@ -77,7 +77,7 @@ describe("sessão anônima", () => {
 
     await expect(cliente.historico()).resolves.toEqual([]);
     expect(tentativas).toBe(2);
-    expect(armazenamento.getItem(CHAVE_TOKEN)).toBe("novo");
+    expect(armazenamento.getItem(CHAVE_TOKEN)).toBe("token-novo-0123456789abcdef");
     expect(aoTrocarSessao).toHaveBeenCalledOnce();
   });
 
@@ -110,11 +110,11 @@ describe("servidor acordando", () => {
         tentativa += 1;
         if (tentativa === 1) throw new TypeError("Failed to fetch");
         if (tentativa === 2) return new Response("<html>acordando</html>", { status: 502 });
-        return respostaJson([{ id: "c1" }]);
+        return respostaJson([{ id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }]);
       },
     });
 
-    await expect(cliente.carros()).resolves.toEqual([{ id: "c1" }]);
+    await expect(cliente.carros()).resolves.toEqual([{ id: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" }]);
     expect(tentativa).toBe(3);
     expect(aoAcordar.mock.calls).toEqual([[true], [false]]);
   });
@@ -130,10 +130,10 @@ describe("servidor acordando", () => {
 
   it("503 com JSON é a nossa API respondendo: não fica tentando", async () => {
     const { cliente, chamadas } = montar({
-      "GET /api/conversas/c1": () => respostaJson({ detail: "Mecânico fora do ar" }, 503),
+      "GET /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b": () => respostaJson({ detail: "Mecânico fora do ar" }, 503),
     });
 
-    await expect(cliente.verConversa("c1")).rejects.toEqual(new ErroApi(503, "Mecânico fora do ar"));
+    await expect(cliente.verConversa("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b")).rejects.toEqual(new ErroApi(503, "Mecânico fora do ar"));
     expect(chamadas).toHaveLength(1);
   });
 
@@ -150,10 +150,10 @@ describe("erros", () => {
     [500, FORA_DO_AR],
   ])("status %i sem detalhe em texto usa a mensagem padrão", async (status, mensagem) => {
     const { cliente } = montar({
-      "GET /api/conversas/x": () => respostaJson({ detail: [{ msg: "lista" }] }, status),
+      "GET /api/conversas/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d": () => respostaJson({ detail: [{ msg: "lista" }] }, status),
     });
 
-    await expect(cliente.verConversa("x")).rejects.toEqual(new ErroApi(status, mensagem));
+    await expect(cliente.verConversa("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")).rejects.toEqual(new ErroApi(status, mensagem));
   });
 
   it("corpo que não é JSON também usa a mensagem padrão", async () => {
@@ -173,8 +173,8 @@ describe("mensagens", () => {
       { tipo: "pergunta", dados: { tipo: "pergunta", pergunta: "Onde?", opcoes: ["Frente"] } },
     ];
     const { cliente, chamadas } = montar({
-      "POST /api/conversas": () => respostaJson({ id: "c 1" }, 201),
-      "POST /api/conversas/c%201/mensagens": () => respostaSSE(eventos, 7),
+      "POST /api/conversas": () => respostaJson({ id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d" }, 201),
+      "POST /api/conversas/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/mensagens": () => respostaSSE(eventos, 7),
     });
     const recebidos: EventoChat[] = [];
 
@@ -187,10 +187,10 @@ describe("mensagens", () => {
 
   it("resposta sem corpo vira erro amigável", async () => {
     const { cliente } = montar({
-      "POST /api/conversas/c1/mensagens": () => new Response(null, { status: 200 }),
+      "POST /api/conversas/3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b/mensagens": () => new Response(null, { status: 200 }),
     });
 
-    await expect(cliente.mandarMensagem("c1", "oi", vi.fn())).rejects.toEqual(new ErroApi(0, FORA_DO_AR));
+    await expect(cliente.mandarMensagem("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", "oi", vi.fn())).rejects.toEqual(new ErroApi(0, FORA_DO_AR));
   });
 });
 
@@ -221,7 +221,7 @@ describe("padrões", () => {
         return Promise.resolve(
           tentativa === 1
             ? new Response("", { status: 502 })
-            : respostaJson(tentativa === 2 ? { token: "t" } : []),
+            : respostaJson(tentativa === 2 ? { token: "token-t-0123456789abcdefgh" } : []),
         );
       },
     });
@@ -231,5 +231,26 @@ describe("padrões", () => {
 
     await expect(promessa).resolves.toEqual([]);
     vi.useRealTimers();
+  });
+});
+
+describe("o que vem do servidor é conferido antes de usar", () => {
+  it.each(["../../admin", "c1?x=1", ""])("id de conversa estranho (%j) não entra na URL", async (id) => {
+    const { cliente, chamadas } = montar({ "POST /api/conversas": () => respostaJson({ id }, 201) });
+
+    await expect(cliente.criarConversa()).rejects.toMatchObject({ status: 0 });
+    await expect(cliente.verConversa(id)).rejects.toMatchObject({ status: 0 });
+    await expect(cliente.mandarMensagem(id, "oi", vi.fn())).rejects.toMatchObject({ status: 0 });
+    expect(chamadas).toHaveLength(1);
+  });
+
+  it.each([["curto"], [123], ["com espaço no meio 1234567890"]])("token estranho (%j) não é guardado", async (token) => {
+    const { cliente, armazenamento } = montar(
+      { "POST /api/sessao": () => respostaJson({ token }, 201) },
+      null,
+    );
+
+    await expect(cliente.carros()).rejects.toMatchObject({ status: 0 });
+    expect(armazenamento.getItem(CHAVE_TOKEN)).toBeNull();
   });
 });

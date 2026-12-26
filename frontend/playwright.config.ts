@@ -19,7 +19,7 @@ export default defineConfig({
     { name: "celular", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: `npm run build && npx vite preview --port ${PORTA} --strictPort --host 127.0.0.1`,
+    command: `npm run build && npm run preview -- --port ${PORTA} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${PORTA}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
