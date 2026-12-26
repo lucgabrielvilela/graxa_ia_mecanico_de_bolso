@@ -7,6 +7,7 @@ import logging
 
 import sentry_sdk
 from langfuse import Langfuse
+from langfuse.langchain import CallbackHandler
 
 from app.core.config import Settings
 
@@ -55,3 +56,13 @@ def create_langfuse(settings: Settings) -> Langfuse | None:
         release=VERSAO,
         sample_rate=settings.langfuse_sample_rate,
     )
+
+
+def callback_langfuse(langfuse: Langfuse | None, settings: Settings) -> CallbackHandler | None:
+    """Callback que manda cada passo do agente (LLM, ferramentas, subagente) para o Langfuse.
+
+    Vai na config de cada execução do grafo: {"callbacks": [handler]}.
+    """
+    if langfuse is None:
+        return None
+    return CallbackHandler(public_key=settings.langfuse_public_key)

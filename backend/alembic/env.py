@@ -7,6 +7,7 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.agents.checkpointer import incluir_no_alembic
 from app.core.config import load_settings
 from app.repositories.models import Base
 
@@ -29,6 +30,7 @@ def _run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
+        include_name=incluir_no_alembic,  # tabelas do checkpointer ficam de fora
     )
     with context.begin_transaction():
         context.run_migrations()

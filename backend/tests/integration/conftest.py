@@ -1,6 +1,7 @@
 """Postgres + pgvector de verdade, num container criado para os testes (precisa do Docker)."""
 
-from collections.abc import Iterator
+import asyncio
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,14 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         if "tests/integration" in item.path.as_posix():
             item.add_marker(pytest.mark.integration)
+
+
+def pytest_asyncio_loop_factories(
+    config: pytest.Config, item: pytest.Item
+) -> Mapping[str, Callable[[], asyncio.AbstractEventLoop]]:
+    # O psycopg assíncrono (checkpointer) não roda no ProactorEventLoop, o padrão do
+    # Windows. No Linux o SelectorEventLoop já é o padrão: não muda nada no CI.
+    return {"selector": asyncio.SelectorEventLoop}
 
 
 @pytest.fixture(scope="session")

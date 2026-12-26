@@ -11,7 +11,8 @@ Diagnostico do domínio (1 a 3 causas, sempre o mecânico) e o nível de risco
 passa pela regra fixa, que pode subir o nível escolhido pelo LLM, nunca baixar.
 """
 
-from collections.abc import Sequence
+import uuid
+from collections.abc import Mapping, Sequence
 from typing import Any, NotRequired
 
 from langchain_core.messages import (
@@ -36,6 +37,7 @@ from app.domain.risco import NivelRisco, avaliar_risco
 from app.services.llm import ServicoLLM
 from app.tools import avaliar_risco as ferramenta_risco
 from app.tools import perguntar_usuario as ferramenta_pergunta
+from app.tools import salvar_carro as ferramenta_carro
 
 # RNF10: no máximo 6 rodadas de ferramenta por mensagem do usuário. Cada resposta
 # a perguntar_usuario é uma mensagem nova, então zera a conta.
@@ -108,9 +110,22 @@ def relato_do_usuario(mensagens: Sequence[BaseMessage]) -> str:
     return "\n".join(p for p in partes if p)
 
 
-def diagnostico_do_estado(estado: dict[str, Any]) -> Diagnostico | None:
+def diagnostico_do_estado(estado: Mapping[str, Any]) -> Diagnostico | None:
     bruto = estado.get("diagnostico")
     return None if bruto is None else Diagnostico.model_validate(bruto)
+
+
+def carro_do_estado(estado: Mapping[str, Any]) -> uuid.UUID | None:
+    """O carro que salvar_carro gravou nesta conversa, se gravou."""
+    for mensagem in reversed(estado.get("messages", [])):
+        if (
+            isinstance(mensagem, ToolMessage)
+            and mensagem.name == ferramenta_carro.NOME
+            and isinstance(mensagem.artifact, dict)
+            and "id" in mensagem.artifact
+        ):
+            return uuid.UUID(mensagem.artifact["id"])
+    return None
 
 
 def _ultima_ia(estado: EstadoDiagnostico) -> AIMessage:
