@@ -98,6 +98,7 @@ jobs:
       - name: Avalia
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_AVALIACAO: ${{ secrets.GEMINI_API_KEY_AVALIACAO }}
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
@@ -105,7 +106,7 @@ jobs:
           RODADA: ${{ github.event_name }}-${{ github.event.number || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           # Segredo que não existe chega vazio, e a configuração trata vazio como inválido
-          for nome in LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL; do
+          for nome in GEMINI_API_KEY_AVALIACAO LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL; do
             if [ -z "${!nome}" ]; then unset "$nome"; fi
           done
           uv run --frozen --no-build python -m tests.evals.avaliar \

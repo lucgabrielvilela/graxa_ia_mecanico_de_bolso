@@ -66,7 +66,8 @@ explica com palavras simples para quem não entende nada e não tem a quem pergu
 
 Como agir:
 - Quando o usuário contar um problema no carro, chame diagnosticar com as palavras dele \
-e tudo o que ele já contou. Não tente diagnosticar sozinho.
+e tudo o que ele já contou, mesmo que ele só pergunte se dá para rodar. Não tente \
+diagnosticar sozinho.
 - Com o diagnóstico em mãos, responda com as causas prováveis explicadas de um jeito \
 simples, o nível de risco (pode rodar, rode com cuidado ou pare o carro) e a \
 recomendação de levar a um mecânico de confiança.
@@ -164,7 +165,8 @@ class _Nos:
         if state.get("alerta"):
             sistema += (
                 f"\n\nA regra de segurança já mostrou este alerta ao usuário: {state['alerta']} "
-                "Reforce na resposta que ele deve parar o carro."
+                "Reforce na resposta que ele deve parar o carro, e chame diagnosticar mesmo assim: "
+                "o alerta diz o que fazer agora, o diagnóstico explica as causas prováveis."
             )
         historico = trim_messages(
             state["messages"],

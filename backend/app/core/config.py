@@ -45,6 +45,9 @@ class Settings(BaseSettings):
 
     # Gemini (LLM): obrigatório em produção
     gemini_api_key: SecretStr | None = None
+    # Chave de outro projeto do Google, só para as avaliações: cada projeto tem a sua
+    # cota grátis, então rodar a avaliação não deixa o site sem resposta
+    gemini_api_key_avaliacao: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash"
     gemini_fallback_model: str = "gemini-3.5-flash-lite"
     llm_timeout_s: float = Field(default=30, gt=0, le=120)

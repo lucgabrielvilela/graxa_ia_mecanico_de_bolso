@@ -8,6 +8,9 @@ Usa o modelo de reserva, que tem cota grátis maior e é o mais fraco dos dois: 
 ele passa, o principal também deve passar. `--modelo app` usa os dois, como na
 produção, e gasta a cota do dia do modelo principal.
 
+Se GEMINI_API_KEY_AVALIACAO existir, usa ela no lugar da GEMINI_API_KEY: com uma
+chave de outro projeto do Google, a avaliação não gasta a cota do site.
+
 Precisa do Postgres com a base de conhecimento (scripts.ingerir_conhecimento).
 Sai com 0 se aprovou, 1 se reprovou e 2 se não deu para concluir (cota).
 """
@@ -59,9 +62,12 @@ def _avisar(avaliado: Avaliado) -> None:
 
 async def main(args: argparse.Namespace) -> int:
     casos = escolher(carregar_casos(), args.caso, args.tipo)
-    settings = load_settings().model_copy(
-        update={"llm_retries": TENTATIVAS, "langfuse_sample_rate": 1.0}
-    )
+    settings = load_settings()
+    ajustes: dict[str, object] = {"llm_retries": TENTATIVAS, "langfuse_sample_rate": 1.0}
+    if settings.gemini_api_key_avaliacao is not None:
+        # Cota de outro projeto: a avaliação não deixa o site sem resposta
+        ajustes["gemini_api_key"] = settings.gemini_api_key_avaliacao
+    settings = settings.model_copy(update=ajustes)
     llm = criar_servico_llm(
         settings,
         so_reserva=args.modelo == "reserva",
