@@ -8,6 +8,7 @@ export type Etapa =
   | "consultando_base"
   | "avaliando_risco"
   | "salvando_carro"
+  | "buscando_oficinas"
   | "revisando";
 
 export interface RespostaFinal {
@@ -74,3 +75,24 @@ export interface Diagnostico {
   conversa_id: string | null;
   criado_em: string;
 }
+
+export interface Oficina {
+  id: string;
+  nome: string;
+  tipo: string;
+  lat: number;
+  lon: number;
+  distancia: string;
+  endereco: string | null;
+  telefone: string | null;
+  horario: string | null;
+}
+
+export interface ResultadoOficinas {
+  lugar: string | null;
+  raio_m: number;
+  oficinas: Oficina[];
+}
+
+/** Onde procurar: a localização do navegador ou um lugar digitado. */
+export type Onde = { lat: number; lon: number } | { lugar: string };

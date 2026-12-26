@@ -93,3 +93,17 @@ export const IconeSeta = () => (
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Icone>
 );
+
+export const IconeVoltar = () => (
+  <Icone>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Icone>
+);
+
+export const IconeMira = () => (
+  <Icone>
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="2" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </Icone>
+);

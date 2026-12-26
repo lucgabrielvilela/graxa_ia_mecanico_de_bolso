@@ -67,13 +67,48 @@ describe("menu inicial", () => {
   const NO_MENU = { name: "O que o carro precisa hoje?" };
   const NO_CHAT = { name: "O que o carro tá fazendo?" };
 
-  it("é a primeira tela, e só o mecânico dá pra abrir", () => {
+  it("é a primeira tela, e abre o mecânico e as oficinas", () => {
     abrirApp({}, {}, "/");
 
     expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    expect(screen.getAllByText("Em breve")).toHaveLength(3);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      expect.stringContaining("Falar com o expert"),
+      expect.stringContaining("Oficinas perto"),
+    ]);
+    expect(screen.getAllByText("Em breve")).toHaveLength(2);
     expect(screen.queryByLabelText("Mensagem")).not.toBeInTheDocument();
+  });
+
+  it("oficinas perto tem endereço próprio, e volta pelo botão e pelo navegador", async () => {
+    const { usuario } = abrirApp({}, {}, "/");
+    const OFICINAS = { name: "Oficinas perto" };
+
+    await usuario.click(screen.getByRole("button", { name: /Oficinas perto/ }));
+    expect(await screen.findByRole("heading", OFICINAS)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=oficinas");
+
+    await usuario.click(screen.getByRole("button", { name: "Voltar ao menu" }));
+    expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", OFICINAS)).not.toBeInTheDocument();
+
+    act(() => {
+      globalThis.history.back();
+    });
+    expect(await screen.findByRole("heading", OFICINAS)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", NO_MENU)).not.toBeInTheDocument();
+  });
+
+  it("o endereço das oficinas abre direto, e de lá o expert leva ao chat", async () => {
+    const { usuario } = abrirApp({}, {}, "/?tela=oficinas");
+
+    await usuario.click(await screen.findByRole("button", { name: "Fala com o expert" }));
+
+    expect(screen.getByRole("heading", NO_CHAT)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=mecanico");
+    act(() => {
+      globalThis.history.back();
+    });
+    expect(await screen.findByRole("heading", { name: "Oficinas perto" })).toBeInTheDocument();
   });
 
   it("o mecânico abre o chat, e voltar do navegador traz o menu", async () => {

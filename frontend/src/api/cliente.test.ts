@@ -254,3 +254,95 @@ describe("o que vem do servidor é conferido antes de usar", () => {
     expect(armazenamento.getItem(CHAVE_TOKEN)).toBeNull();
   });
 });
+
+describe("oficinas", () => {
+  const BOA = {
+    id: "node/123",
+    nome: "Oficina do Zé",
+    tipo: "oficina",
+    lat: -8.89,
+    lon: -36.49,
+    distancia: "650 m",
+    endereco: "Rua A 10",
+    telefone: "87 3761-0000",
+    horario: "Mo-Fr 08:00-18:00",
+    link: "https://www.openstreetmap.org/node/123",
+  };
+
+  it("busca pelo lugar ou pela localização e manda o login", async () => {
+    let url = "";
+    const { cliente, chamadas } = montar({
+      "GET /api/oficinas": (u) => {
+        url = u;
+        return respostaJson({ lugar: "Garanhuns", raio_m: 5000, oficinas: [BOA] });
+      },
+    });
+
+    const resultado = await cliente.oficinas({ lugar: "Garanhuns, PE" });
+    expect(new URL(url).searchParams.get("lugar")).toBe("Garanhuns, PE");
+    await cliente.oficinas({ lat: -8.8906, lon: -36.4931 });
+    expect(new URL(url).search).toBe("?lat=-8.8906&lon=-36.4931");
+
+    expect(cabecalho(chamadas[0]!.init)).toBe("Bearer tk");
+    expect(resultado).toEqual({
+      lugar: "Garanhuns",
+      raio_m: 5000,
+      oficinas: [
+        {
+          id: "node/123",
+          nome: "Oficina do Zé",
+          tipo: "oficina",
+          lat: -8.89,
+          lon: -36.49,
+          distancia: "650 m",
+          endereco: "Rua A 10",
+          telefone: "87 3761-0000",
+          horario: "Mo-Fr 08:00-18:00",
+        },
+      ],
+    });
+  });
+
+  it("descarta oficina com id ou coordenada estranha e preenche o que faltar", async () => {
+    const ruins = [
+      null,
+      "texto",
+      { ...BOA, id: "javascript:alert(1)" },
+      { ...BOA, id: "node/1/../../x" },
+      { ...BOA, nome: 7 },
+      { ...BOA, lat: "1" },
+      { ...BOA, lon: 999 },
+      { ...BOA, lat: -91 },
+    ];
+    const enxuta = { id: "way/9", nome: "Sem nada", lat: 0, lon: 0, endereco: "  ", tipo: 3 };
+    const { cliente } = montar({
+      "GET /api/oficinas": () => respostaJson({ lugar: 5, oficinas: [...ruins, enxuta] }),
+    });
+
+    const resultado = await cliente.oficinas({ lugar: "x" });
+
+    expect(resultado.lugar).toBeNull();
+    expect(resultado.raio_m).toBe(0);
+    expect(resultado.oficinas).toEqual([
+      {
+        id: "way/9",
+        nome: "Sem nada",
+        lat: 0,
+        lon: 0,
+        tipo: "oficina",
+        distancia: "",
+        endereco: null,
+        telefone: null,
+        horario: null,
+      },
+    ]);
+  });
+
+  it("resposta sem lista vira lista vazia, e erro do servidor vira ErroApi", async () => {
+    const respostas = [respostaJson({}), respostaJson({ detail: "Não achei esse lugar no mapa." }, 404)];
+    const { cliente } = montar({ "GET /api/oficinas": () => respostas.shift()! });
+
+    expect((await cliente.oficinas({ lugar: "x" })).oficinas).toEqual([]);
+    await expect(cliente.oficinas({ lugar: "y" })).rejects.toThrow("Não achei esse lugar no mapa.");
+  });
+});
