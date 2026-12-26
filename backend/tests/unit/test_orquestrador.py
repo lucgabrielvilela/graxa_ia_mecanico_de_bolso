@@ -199,7 +199,8 @@ async def test_prompt_leva_o_contexto_do_usuario() -> None:
     await cenario.mandar("oi")
 
     assert contexto in cenario.sistema()
-    assert "não chute valores" in cenario.sistema()
+    assert "Nunca chute preço" in cenario.sistema()
+    assert "buscar_preco_peca" in cenario.sistema()
 
 
 async def test_banco_fora_nao_derruba_a_conversa() -> None:

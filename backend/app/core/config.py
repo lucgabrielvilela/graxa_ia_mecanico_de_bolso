@@ -90,6 +90,17 @@ class Settings(BaseSettings):
     limite_buscas_por_conta: int = Field(default=20, ge=1)
     limite_buscas_global: int = Field(default=500, ge=1)
 
+    # Preço de peça e serviço (Tavily). O plano grátis tem ~1000 buscas por mês.
+    # Sem a chave o resto do app funciona e a consulta de preço avisa que está desligada.
+    tavily_api_key: SecretStr | None = None
+    tavily_url: str = "https://api.tavily.com/search"
+    precos_timeout_s: float = Field(default=20, gt=0, le=60)
+    precos_paginas: int = Field(default=8, ge=1, le=20)
+    precos_resultados: int = Field(default=6, ge=1, le=20)
+    precos_cache_dias: int = Field(default=7, ge=1, le=90)
+    limite_precos_por_conta: int = Field(default=10, ge=1)
+    limite_precos_global: int = Field(default=30, ge=1)
+
     @model_validator(mode="after")
     def _langfuse_precisa_das_duas_chaves(self) -> Self:
         if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):

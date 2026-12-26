@@ -17,12 +17,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.agents.checkpointer import criar_checkpointer
-from app.agents.montagem import Agente, criar_busca_de_oficinas, montar_agente
+from app.agents.montagem import (
+    Agente,
+    criar_busca_de_oficinas,
+    criar_busca_de_precos,
+    montar_agente,
+)
 from app.api.carros import router as carros_router
 from app.api.conversas import router as conversas_router
 from app.api.health import router as health_router
 from app.api.middleware import RequestContextMiddleware, erro_interno
 from app.api.oficinas import router as oficinas_router
+from app.api.precos import router as precos_router
 from app.api.sessao import router as sessao_router
 from app.core.config import Settings, load_settings
 from app.core.logs import configure_logging
@@ -30,6 +36,7 @@ from app.core.observability import VERSAO, callback_langfuse, create_langfuse, i
 from app.repositories.database import create_engine
 from app.services.limites import Limites
 from app.services.oficinas import BuscaDeOficinas
+from app.services.precos import BuscaDePrecos
 
 logger = logging.getLogger(__name__)
 
@@ -40,17 +47,19 @@ def create_app(
     agente: Agente | None = None,
     checkpointer: Any = None,
     oficinas: BuscaDeOficinas | None = None,
+    precos: BuscaDePrecos | None = None,
 ) -> FastAPI:
-    """Monta o app. Os testes passam `agente`, `checkpointer` e `oficinas` prontos (sem rede)."""
+    """Monta o app. Os testes passam o agente, o checkpointer e as buscas prontos (sem rede)."""
     settings = settings or load_settings()
     configure_logging(settings)
     init_sentry(settings)
     langfuse = create_langfuse(settings)
     engine = create_engine(settings)
     sessoes = async_sessionmaker(engine, expire_on_commit=False)
-    # Um cliente HTTP só para o OpenStreetMap, reaproveitando as conexões
+    # Um cliente HTTP só para o OpenStreetMap e o Tavily, reaproveitando as conexões
     http = httpx.AsyncClient()
     oficinas = oficinas or criar_busca_de_oficinas(settings, sessoes, http)
+    precos = precos or criar_busca_de_precos(settings, sessoes, http)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -61,7 +70,7 @@ def create_app(
                     criar_checkpointer(settings)
                 )
                 app.state.agente = montar_agente(
-                    settings, sessoes, app.state.checkpointer, oficinas=oficinas
+                    settings, sessoes, app.state.checkpointer, oficinas=oficinas, precos=precos
                 )
             elif app.state.agente is None:
                 logger.warning("Chat desligado: GEMINI_API_KEY não definida")
@@ -84,6 +93,7 @@ def create_app(
     app.state.agente = agente
     app.state.checkpointer = checkpointer
     app.state.oficinas = oficinas
+    app.state.precos = precos
     # Uma mensagem por vez em cada conversa (o servidor roda num processo só)
     app.state.travas = travas
 
@@ -101,4 +111,5 @@ def create_app(
     app.include_router(conversas_router)
     app.include_router(carros_router)
     app.include_router(oficinas_router)
+    app.include_router(precos_router)
     return app

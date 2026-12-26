@@ -67,10 +67,11 @@ def test_orquestrador_guarda_sem_alerta_so_pensa() -> None:
     assert [e.dados for e in eventos] == [{"etapa": "pensando"}]
 
 
-def test_orquestrador_anuncia_diagnostico_e_busca_de_oficinas() -> None:
+def test_orquestrador_anuncia_diagnostico_e_buscas() -> None:
     chamadas = [
         {"name": "diagnosticar", "args": {}, "id": "1"},
         {"name": "buscar_oficinas", "args": {"lugar": "Recife"}, "id": "2"},
+        {"name": "buscar_preco_peca", "args": {"peca": "pastilha"}, "id": "4"},
         {"name": "outra", "args": {}, "id": "3"},
     ]
     atualizacao = {
@@ -79,7 +80,11 @@ def test_orquestrador_anuncia_diagnostico_e_busca_de_oficinas() -> None:
 
     eventos = traduzir((), {"orquestrador": atualizacao})
 
-    assert [e.dados["etapa"] for e in eventos] == ["diagnosticando", "buscando_oficinas"]
+    assert [e.dados["etapa"] for e in eventos] == [
+        "diagnosticando",
+        "buscando_oficinas",
+        "buscando_preco",
+    ]
 
 
 def test_verificador_reprovando_anuncia_revisao() -> None:

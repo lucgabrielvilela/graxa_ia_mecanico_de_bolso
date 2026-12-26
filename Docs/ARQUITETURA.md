@@ -131,13 +131,15 @@ Cada subagente é um grafo menor, com prompt e ferramentas próprias, que o orqu
 
 Oficinas não viraram subagente: é uma busca só, sem perguntas no meio, então `buscar_oficinas` fica direto no orquestrador. O Nominatim acha o lugar digitado, o Overpass acha as oficinas em 5 km (20 km se achar menos de 3, pra cidade pequena) e a resposta fica 7 dias no cache do Postgres (tabela `external_cache`). O ponto vai arredondado a ~1 km pro mapa e pro cache, então ninguém tem a localização exata guardada. A mesma busca serve a tela "Oficinas perto" pela rota `GET /api/oficinas`, que tem limite de buscas por conta.
 
+Preço de peça também ficou direto no orquestrador, pelo mesmo motivo: `buscar_preco_peca` é uma busca só. O Tavily devolve até 8 páginas de loja do Brasil. Delas, o código (não o LLM) tira um preço por loja: a mediana dos valores à vista da página, sem parcelas ("6x de R$ 17,27"), sem R$ 0,00, sem site de governo nem PDF, e só se o título fala da peça pedida. Valor 4 vezes acima ou abaixo da mediana é outro produto e sai. O agente recebe só o preço, a loja, o título e o link, nunca o texto das páginas, que é dado de fora e poderia tentar dar ordem ao LLM. A resposta fica 7 dias no cache (1 dia se não achou nada). O plano grátis tem 1.000 buscas por mês, por isso há limite por conta na rota `GET /api/precos` e um teto global por dia que vale também para o agente. Sem a `TAVILY_API_KEY` o resto funciona e a consulta de preço avisa que está desligada.
+
 | Ferramenta | Quem usa | O que faz | Fase |
 | --- | --- | --- | --- |
 | perguntar\_usuario | Diagnóstico | Pausa o agente e mostra uma pergunta com opções, espera a resposta e continua de onde parou | 1 |
 | buscar\_conhecimento | Diagnóstico | Busca no RAG trechos de guias curados sobre o sintoma e o modelo do carro | 1 |
 | avaliar\_risco | Diagnóstico | Aplica as regras fixas e devolve pode rodar, cuidado ou pare o carro | 1 |
 | salvar\_carro | Diagnóstico | Grava e lê o perfil do carro e o histórico | 1 |
-| buscar\_preco\_peca | Preços | Busca a peça na web pelo Tavily e devolve faixa de preço com as fontes | 2 |
+| buscar\_preco\_peca | Orquestrador | Busca a peça na web pelo Tavily e devolve faixa de preço com as fontes | 2 |
 | buscar\_oficinas | Orquestrador | Busca oficinas perto no OpenStreetMap (Nominatim + Overpass), com distância, endereço e telefone quando houver | 2 |
 | ler\_orcamento | Orçamentos | Lê a foto com visão e devolve os itens validados por um schema Pydantic | 3 |
 | mascarar\_dados | Orçamentos | Tira nome, CPF, telefone e placa antes de salvar | 3 |
