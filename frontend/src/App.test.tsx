@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ClienteApi, type OpcoesCliente } from "./api/cliente";
 import type { Diagnostico, EventoChat, RespostaFinal } from "./api/tipos";
 import { App } from "./App";
-import { ArmazenamentoFalso, respostaJson, respostaSSE, servidorFalso } from "./testes.apoio";
+import { ArmazenamentoFalso, respostaJson, respostaSSE, servidorFalso, streamControlado } from "./testes.apoio";
 
 const RESPOSTA: RespostaFinal = {
   texto: "O mais provável é a **pastilha gasta**.\n\n1. Pastilha\n2. Disco\n\nLeve a um mecânico.",
@@ -379,5 +379,114 @@ describe("celular", () => {
     await waitFor(() => {
       expect(chamadasConversas).toBeGreaterThanOrEqual(3);
     });
+  });
+});
+
+describe("várias conversas e o endereço", () => {
+  const B = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+  const CONVERSA_B = { ...CONVERSA, id: B, titulo: "Luz do óleo" };
+  const transcricaoB = {
+    mensagens: [{ autor: "usuario", texto: "a luz do óleo acendeu" }],
+    pergunta_pendente: null,
+    ultima_resposta: null,
+  };
+
+  it("dá pra trocar de conversa enquanto outra responde, e a resposta não vaza", async () => {
+    const stream = streamControlado();
+    let respondida = false;
+    const { usuario } = abrirApp({
+      "GET /api/conversas": () => respostaJson([CONVERSA_B]),
+      "POST /api/conversas": () => respostaJson({ id: CONVERSA.id }, 201),
+      [`POST /api/conversas/${CONVERSA.id}/mensagens`]: () => stream.resposta,
+      [`GET /api/conversas/${B}`]: () => respostaJson(transcricaoB),
+      [`GET /api/conversas/${CONVERSA.id}`]: () =>
+        respostaJson({
+          mensagens: [
+            { autor: "usuario", texto: "saiu fumaça" },
+            ...(respondida ? [{ autor: "graxa", texto: RESPOSTA.texto }] : []),
+          ],
+          pergunta_pendente: null,
+          ultima_resposta: respondida ? RESPOSTA : null,
+        }),
+    });
+
+    await usuario.type(screen.getByLabelText("Mensagem"), "saiu fumaça{Enter}");
+    act(() => {
+      stream.soltar({ tipo: "alerta", dados: { texto: "Pare o carro agora." } });
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(globalThis.location.search).toBe(`?conversa=${CONVERSA.id}`);
+    });
+
+    // No meio da resposta, vai pra outra conversa: abre e dá pra escrever
+    await usuario.click(await screen.findByRole("button", { name: /Luz do óleo/ }));
+    expect(await screen.findByText("a luz do óleo acendeu")).toBeInTheDocument();
+    expect(globalThis.location.search).toBe(`?conversa=${B}`);
+    await usuario.type(screen.getByLabelText("Mensagem"), "oi");
+    expect(screen.getByRole("button", { name: "Enviar" })).toBeEnabled();
+
+    // A resposta da primeira chega, mas não aparece na conversa B
+    respondida = true;
+    act(() => {
+      stream.soltar({ tipo: "resposta", dados: RESPOSTA });
+      stream.fechar();
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+
+    // Voltar do navegador leva de novo pra primeira, já com a resposta
+    act(() => {
+      globalThis.history.back();
+    });
+    expect(await screen.findByRole("article")).toHaveTextContent("Rode com cuidado");
+  });
+
+  it("voltar pra conversa que ainda responde mostra o pensando e recebe a resposta", async () => {
+    const stream = streamControlado();
+    const { usuario } = abrirApp({
+      "GET /api/conversas": () => respostaJson([CONVERSA, CONVERSA_B]),
+      [`GET /api/conversas/${CONVERSA.id}`]: () =>
+        respostaJson({ mensagens: [{ autor: "usuario", texto: "chiado" }], pergunta_pendente: null, ultima_resposta: null }),
+      [`POST /api/conversas/${CONVERSA.id}/mensagens`]: () => stream.resposta,
+      [`GET /api/conversas/${B}`]: () => respostaJson(transcricaoB),
+    });
+
+    await usuario.click(await screen.findByRole("button", { name: /Chiado no freio/ }));
+    await screen.findByText("chiado");
+    await usuario.type(screen.getByLabelText("Mensagem"), "faz tempo{Enter}");
+    await usuario.click(screen.getByRole("button", { name: /Luz do óleo/ }));
+    await screen.findByText("a luz do óleo acendeu");
+    await usuario.click(screen.getByRole("button", { name: /Chiado no freio/ }));
+
+    expect(await screen.findByText("Pensando no que você contou")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+    act(() => {
+      stream.soltar({ tipo: "resposta", dados: RESPOSTA });
+      stream.fechar();
+    });
+    expect(await screen.findByRole("article")).toBeInTheDocument();
+  });
+
+  it("recarregar a página com a conversa no endereço abre ela", async () => {
+    globalThis.history.replaceState(null, "", `/?conversa=${B}`);
+    abrirApp({ [`GET /api/conversas/${B}`]: () => respostaJson(transcricaoB) });
+
+    expect(await screen.findByText("a luz do óleo acendeu")).toBeInTheDocument();
+  });
+
+  it("voltar até o começo leva pra conversa nova", async () => {
+    const { usuario } = abrirApp({
+      "GET /api/conversas": () => respostaJson([CONVERSA_B]),
+      [`GET /api/conversas/${B}`]: () => respostaJson(transcricaoB),
+    });
+
+    await usuario.click(await screen.findByRole("button", { name: /Luz do óleo/ }));
+    await screen.findByText("a luz do óleo acendeu");
+    act(() => {
+      globalThis.history.back();
+    });
+
+    expect(await screen.findByRole("heading", { name: "O que o carro tá fazendo?" })).toBeInTheDocument();
   });
 });

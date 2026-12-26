@@ -9,4 +9,6 @@ Element.prototype.scrollIntoView = vi.fn();
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  // O endereço guarda a conversa aberta: cada teste começa do zero
+  globalThis.history.replaceState(null, "", "/");
 });

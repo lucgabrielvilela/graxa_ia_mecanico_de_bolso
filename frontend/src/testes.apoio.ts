@@ -58,3 +58,23 @@ export function servidorFalso(rotas: Record<string, Rota>) {
   };
   return { buscar: buscar satisfies typeof fetch, chamadas };
 }
+
+/** SSE que o teste solta aos poucos, pra simular o agente ainda respondendo. */
+export function streamControlado() {
+  let controle!: ReadableStreamDefaultController<Uint8Array>;
+  const corpo = new ReadableStream<Uint8Array>({
+    start(c) {
+      controle = c;
+    },
+  });
+  const codificador = new TextEncoder();
+  return {
+    resposta: new Response(corpo, { headers: { "content-type": "text/event-stream" } }),
+    soltar(evento: EventoChat) {
+      controle.enqueue(codificador.encode(`event: ${evento.tipo}\ndata: ${JSON.stringify({ dados: evento.dados })}\n\n`));
+    },
+    fechar() {
+      controle.close();
+    },
+  };
+}

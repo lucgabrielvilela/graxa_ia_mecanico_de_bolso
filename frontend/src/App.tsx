@@ -19,6 +19,15 @@ interface Props {
   criarCliente?: (eventos: { aoAcordar: (a: boolean) => void; aoTrocarSessao: () => void }) => ClienteApi;
 }
 
+/** A conversa aberta fica no endereço: voltar, avançar e recarregar funcionam. */
+function conversaDoEndereco(): string | null {
+  return new URLSearchParams(globalThis.location.search).get("conversa");
+}
+
+function enderecoDa(conversa: string | null): string {
+  return conversa ? `?conversa=${encodeURIComponent(conversa)}` : globalThis.location.pathname;
+}
+
 const clientePadrao: NonNullable<Props["criarCliente"]> = (eventos) =>
   new ClienteApi({ base: import.meta.env.VITE_API_URL ?? "", ...eventos });
 
@@ -58,8 +67,31 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     carregarConversas();
   }, [carregarConversas, geracao]);
 
-  const irPara = (acao: () => void) => {
-    acao();
+  // Endereço → tela: ao abrir o app e ao usar voltar/avançar do navegador
+  useEffect(() => {
+    const seguirEndereco = () => {
+      const conversa = conversaDoEndereco();
+      if (conversa) void abrir(conversa);
+      else nova();
+    };
+    if (conversaDoEndereco()) seguirEndereco();
+    globalThis.addEventListener("popstate", seguirEndereco);
+    return () => {
+      globalThis.removeEventListener("popstate", seguirEndereco);
+    };
+  }, [abrir, nova]);
+
+  // Conversa nova que acabou de ganhar id: o endereço passa a apontar pra ela
+  useEffect(() => {
+    if (estado.conversa && conversaDoEndereco() !== estado.conversa) {
+      globalThis.history.replaceState(null, "", enderecoDa(estado.conversa));
+    }
+  }, [estado.conversa]);
+
+  const irPara = (conversa: string | null) => {
+    if (conversa !== conversaDoEndereco()) globalThis.history.pushState(null, "", enderecoDa(conversa));
+    if (conversa) void abrir(conversa);
+    else nova();
     setMenuAberto(false);
     setPainel(null);
   };
@@ -68,6 +100,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
     try {
       await cliente.apagarTudo();
       setConversas([]);
+      globalThis.history.replaceState(null, "", enderecoDa(null));
       nova();
       setPainel(null);
     } catch (erro) {
@@ -86,8 +119,8 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
         atual={estado.conversa}
         aberta={menuAberto}
         erro={erroConversas}
-        onNova={() => { irPara(nova); }}
-        onAbrir={(id) => { irPara(() => void abrir(id)); }}
+        onNova={() => { irPara(null); }}
+        onAbrir={(id) => { irPara(id); }}
         onHistorico={() => { setMenuAberto(false); setPainel("historico"); }}
         onZerar={() => { setMenuAberto(false); setPainel("zerar"); }}
         onFechar={() => { setMenuAberto(false); }}
@@ -99,7 +132,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
             <IconeMenu />
           </button>
           <p className="topo-titulo">{vazio ? "Graxa.ia" : titulo}</p>
-          <button type="button" className="botao-icone so-celular" aria-label="Nova conversa" onClick={nova}>
+          <button type="button" className="botao-icone so-celular" aria-label="Nova conversa" onClick={() => { irPara(null); }}>
             <IconeMais />
           </button>
         </header>
@@ -137,7 +170,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
         <Historico
           cliente={cliente}
           onFechar={() => { setPainel(null); }}
-          onAbrirConversa={(id) => { irPara(() => void abrir(id)); }}
+          onAbrirConversa={(id) => { irPara(id); }}
         />
       )}
 

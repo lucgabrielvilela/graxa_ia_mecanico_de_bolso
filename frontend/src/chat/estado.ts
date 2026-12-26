@@ -16,15 +16,19 @@ export interface EstadoChat {
   carregando: boolean;
 }
 
+/**
+ * Eventos, falhas e o fim de uma resposta dizem de qual conversa são: se o usuário já
+ * foi para outra, eles não entram na tela (a conversa certa recarrega do servidor).
+ */
 export type Acao =
   | { tipo: "nova" }
   | { tipo: "carregando"; conversa: string }
-  | { tipo: "aberta"; conversa: string; transcricao: Transcricao }
+  | { tipo: "aberta"; conversa: string; transcricao: Transcricao; respondendo: boolean }
   | { tipo: "enviar"; texto: string }
   | { tipo: "conversa_criada"; conversa: string }
-  | { tipo: "evento"; evento: EventoChat }
-  | { tipo: "falha"; mensagem: string }
-  | { tipo: "fim" };
+  | { tipo: "evento"; conversa: string; evento: EventoChat }
+  | { tipo: "falha"; conversa: string | null; mensagem: string }
+  | { tipo: "fim"; conversa: string | null };
 
 export const INICIAL: EstadoChat = {
   conversa: null,
@@ -89,17 +93,26 @@ function aoEvento(estado: EstadoChat, evento: EventoChat): EstadoChat {
   }
 }
 
+function daTela(estado: EstadoChat, acao: Acao): boolean {
+  return !("conversa" in acao) || acao.conversa === estado.conversa;
+}
+
 export function reduzir(estado: EstadoChat, acao: Acao): EstadoChat {
+  if (acao.tipo !== "carregando" && acao.tipo !== "conversa_criada" && !daTela(estado, acao)) {
+    return estado; // de outra conversa: o usuário já saiu dela
+  }
   switch (acao.tipo) {
     case "nova":
       return INICIAL;
     case "carregando":
       return { ...INICIAL, conversa: acao.conversa, carregando: true };
     case "aberta":
-      if (acao.conversa !== estado.conversa) return estado; // o usuário já foi para outra
       return {
         ...estado,
         carregando: false,
+        // Ainda respondendo lá atrás: continua esperando, e a resposta chega aqui
+        ocupado: acao.respondendo,
+        etapa: acao.respondendo ? "pensando" : null,
         bolhas: bolhasDaTranscricao(acao.conversa, acao.transcricao),
         pergunta: acao.transcricao.pergunta_pendente,
       };

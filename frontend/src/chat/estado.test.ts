@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { RespostaFinal, Transcricao } from "../api/tipos";
-import { bolhasDaTranscricao, type EstadoChat, INICIAL, reduzir } from "./estado";
+import type { EventoChat, RespostaFinal, Transcricao } from "../api/tipos";
+import { type Acao, bolhasDaTranscricao, type EstadoChat, INICIAL, reduzir } from "./estado";
+
+const CONVERSA = "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b";
+const OUTRA = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 
 const RESPOSTA: RespostaFinal = {
   texto: "Pastilha gasta. Rode com cuidado.",
@@ -11,61 +14,82 @@ const RESPOSTA: RespostaFinal = {
   alerta: null,
 };
 
-function rodar(...acoes: Parameters<typeof reduzir>[1][]): EstadoChat {
-  return acoes.reduce(reduzir, INICIAL);
+const PERGUNTA: EventoChat = {
+  tipo: "pergunta",
+  dados: { tipo: "pergunta", pergunta: "Onde?", opcoes: ["Capô"] },
+};
+
+const VAZIA: Transcricao = { mensagens: [], pergunta_pendente: null, ultima_resposta: null };
+
+const evento = (e: EventoChat, conversa = CONVERSA): Acao => ({ tipo: "evento", conversa, evento: e });
+
+/** Roda as ações a partir da conversa CONVERSA aberta. */
+function rodar(...acoes: Acao[]): EstadoChat {
+  return acoes.reduce(reduzir, { ...INICIAL, conversa: CONVERSA });
 }
 
 describe("reduzir", () => {
-  it("mensagem nova: bolha do usuário, ocupado e já pensando", () => {
+  it("mensagem: bolha do usuário, ocupado e já pensando", () => {
     const estado = rodar({ tipo: "enviar", texto: "chiado" });
 
-    expect(estado.bolhas).toEqual([{ id: "nova-0", autor: "usuario", texto: "chiado" }]);
+    expect(estado.bolhas).toEqual([{ id: `${CONVERSA}-0`, autor: "usuario", texto: "chiado" }]);
     expect(estado).toMatchObject({ ocupado: true, etapa: "pensando" });
   });
 
-  it("conversa inteira: alerta, etapa, pergunta, resposta e fim", () => {
-    const estado = rodar(
-      { tipo: "enviar", texto: "fumaça" },
-      { tipo: "conversa_criada", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" },
-      { tipo: "evento", evento: { tipo: "alerta", dados: { texto: "Pare!" } } },
-      { tipo: "evento", evento: { tipo: "etapa", dados: { etapa: "diagnosticando" } } },
-      {
-        tipo: "evento",
-        evento: { tipo: "pergunta", dados: { tipo: "pergunta", pergunta: "Onde?", opcoes: ["Capô"] } },
-      },
+  it("conversa nova ganha o id quando é criada", () => {
+    const estado = [{ tipo: "enviar", texto: "fumaça" } as const, { tipo: "conversa_criada", conversa: OUTRA } as const].reduce(
+      reduzir,
+      INICIAL,
     );
 
-    expect(estado.conversa).toBe("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b");
+    expect(estado.conversa).toBe(OUTRA);
+    expect(estado.bolhas[0]?.id).toBe("nova-0");
+  });
+
+  it("alerta, etapa, pergunta, resposta e fim", () => {
+    const estado = rodar(
+      { tipo: "enviar", texto: "fumaça" },
+      evento({ tipo: "alerta", dados: { texto: "Pare!" } }),
+      evento({ tipo: "etapa", dados: { etapa: "diagnosticando" } }),
+      evento(PERGUNTA),
+    );
+
     expect(estado.etapa).toBeNull();
     expect(estado.pergunta?.opcoes).toEqual(["Capô"]);
     expect(estado.bolhas.map((b) => b.autor)).toEqual(["usuario", "alerta", "graxa"]);
 
     const fim = rodar(
       { tipo: "enviar", texto: "x" },
-      { tipo: "evento", evento: { tipo: "resposta", dados: RESPOSTA } },
-      { tipo: "fim" },
+      evento({ tipo: "resposta", dados: RESPOSTA }),
+      { tipo: "fim", conversa: CONVERSA },
     );
 
     expect(fim.bolhas.at(-1)).toMatchObject({ autor: "graxa", risco: "rode_com_cuidado" });
     expect(fim).toMatchObject({ ocupado: false, etapa: null, pergunta: null });
   });
 
-  it("responder tira as opções da tela", () => {
-    const estado = rodar(
-      {
-        tipo: "evento",
-        evento: { tipo: "pergunta", dados: { tipo: "pergunta", pergunta: "Onde?", opcoes: ["A"] } },
-      },
-      { tipo: "enviar", texto: "A" },
-    );
+  it("o que chega de outra conversa não entra na tela", () => {
+    const antes = rodar({ tipo: "enviar", texto: "oi" });
 
-    expect(estado.pergunta).toBeNull();
+    for (const acao of [
+      evento({ tipo: "resposta", dados: RESPOSTA }, OUTRA),
+      evento({ tipo: "etapa", dados: { etapa: "revisando" } }, OUTRA),
+      { tipo: "falha", conversa: OUTRA, mensagem: "x" } as const,
+      { tipo: "fim", conversa: OUTRA } as const,
+      { tipo: "aberta", conversa: OUTRA, transcricao: VAZIA, respondendo: false } as const,
+    ]) {
+      expect(reduzir(antes, acao)).toBe(antes);
+    }
+  });
+
+  it("responder tira as opções da tela", () => {
+    expect(rodar(evento(PERGUNTA), { tipo: "enviar", texto: "Capô" }).pergunta).toBeNull();
   });
 
   it("erro do agente e falha de rede viram bolhas de erro", () => {
     const estado = rodar(
-      { tipo: "evento", evento: { tipo: "erro", dados: { mensagem: "Deu ruim" } } },
-      { tipo: "falha", mensagem: "Sem internet" },
+      evento({ tipo: "erro", dados: { mensagem: "Deu ruim" } }),
+      { tipo: "falha", conversa: CONVERSA, mensagem: "Sem internet" },
     );
 
     expect(estado.bolhas.map((b) => [b.autor, b.texto])).toEqual([
@@ -75,22 +99,22 @@ describe("reduzir", () => {
   });
 
   it("abrir conversa: carrega e depois mostra a transcrição", () => {
-    const transcricao: Transcricao = {
-      mensagens: [{ autor: "usuario", texto: "oi" }],
-      pergunta_pendente: null,
-      ultima_resposta: null,
-    };
-    const carregando = rodar({ tipo: "carregando", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b" });
+    const transcricao: Transcricao = { ...VAZIA, mensagens: [{ autor: "usuario", texto: "oi" }] };
+    const carregando = reduzir(INICIAL, { tipo: "carregando", conversa: CONVERSA });
 
-    expect(carregando).toMatchObject({ conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", carregando: true, bolhas: [] });
-    expect(reduzir(carregando, { tipo: "aberta", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", transcricao }).bolhas).toHaveLength(1);
+    expect(carregando).toMatchObject({ conversa: CONVERSA, carregando: true, bolhas: [] });
+    const aberta = reduzir(carregando, { tipo: "aberta", conversa: CONVERSA, transcricao, respondendo: false });
+    expect(aberta).toMatchObject({ carregando: false, ocupado: false, etapa: null });
+    expect(aberta.bolhas).toHaveLength(1);
   });
 
-  it("transcrição que chega atrasada de outra conversa é ignorada", () => {
-    const transcricao: Transcricao = { mensagens: [], pergunta_pendente: null, ultima_resposta: null };
-    const estado = rodar({ tipo: "carregando", conversa: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d" });
+  it("voltar pra uma conversa que ainda responde: continua esperando a resposta", () => {
+    const carregando = reduzir(INICIAL, { tipo: "carregando", conversa: CONVERSA });
 
-    expect(reduzir(estado, { tipo: "aberta", conversa: "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", transcricao })).toBe(estado);
+    const aberta = reduzir(carregando, { tipo: "aberta", conversa: CONVERSA, transcricao: VAZIA, respondendo: true });
+
+    expect(aberta).toMatchObject({ ocupado: true, etapa: "pensando" });
+    expect(reduzir(aberta, evento({ tipo: "resposta", dados: RESPOSTA })).bolhas).toHaveLength(1);
   });
 
   it("nova conversa zera tudo", () => {
@@ -100,7 +124,7 @@ describe("reduzir", () => {
 
 describe("bolhasDaTranscricao", () => {
   it("a última resposta ganha o selo e a pergunta pendente aparece no fim", () => {
-    const bolhas = bolhasDaTranscricao("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", {
+    const bolhas = bolhasDaTranscricao(CONVERSA, {
       mensagens: [
         { autor: "usuario", texto: "chiado" },
         { autor: "graxa", texto: RESPOSTA.texto },
@@ -120,7 +144,7 @@ describe("bolhasDaTranscricao", () => {
   });
 
   it("sem resposta final que bata, nenhuma bolha ganha selo", () => {
-    const bolhas = bolhasDaTranscricao("3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b", {
+    const bolhas = bolhasDaTranscricao(CONVERSA, {
       mensagens: [{ autor: "graxa", texto: "Oi!" }],
       pergunta_pendente: null,
       ultima_resposta: RESPOSTA,

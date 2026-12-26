@@ -82,3 +82,26 @@ test("o app instala como PWA", async ({ page }) => {
   expect(dados.short_name).toBe("Graxa.ia");
   expect(dados.icons.length).toBeGreaterThanOrEqual(3);
 });
+
+test("mensagem gigante rola dentro do chat e não esconde o resto da tela", async ({ page }) => {
+  await apiFalsa(page);
+  // Janela baixa: a mensagem (até 1000 caracteres) passa da altura do chat em qualquer tela
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 480 });
+  await page.goto("/");
+  const gigante = "o carro faz um barulho estranho quando ligo de manhã ".repeat(13) + "a".repeat(300);
+
+  await page.getByLabel("Mensagem").fill(gigante);
+  await page.getByLabel("Mensagem").press("Enter");
+  await expect(page.getByText("Esse barulho é um toc seco")).toBeVisible();
+
+  const tela = await page.evaluate(() => {
+    const chat = document.querySelector(".mensagens");
+    return {
+      paginaCabe: document.documentElement.scrollHeight <= innerHeight + 1,
+      semRolagemDeLado: document.documentElement.scrollWidth <= innerWidth,
+      chatRola: chat ? chat.scrollHeight > chat.clientHeight : false,
+    };
+  });
+  expect(tela).toEqual({ paginaCabe: true, semRolagemDeLado: true, chatRola: true });
+  await expect(page.getByLabel("Mensagem")).toBeInViewport();
+});
