@@ -28,26 +28,41 @@ from app.api.conversas import router as conversas_router
 from app.api.health import router as health_router
 from app.api.middleware import RequestContextMiddleware, erro_interno
 from app.api.oficinas import router as oficinas_router
+from app.api.orcamentos import Leitor
+from app.api.orcamentos import router as orcamentos_router
 from app.api.precos import router as precos_router
 from app.api.sessao import router as sessao_router
 from app.core.config import Settings, load_settings
 from app.core.logs import configure_logging
 from app.core.observability import VERSAO, callback_langfuse, create_langfuse, init_sentry
 from app.repositories.database import create_engine
+from app.services.leitor_orcamento import LeitorDeOrcamento
 from app.services.limites import Limites
+from app.services.llm import criar_servico_llm
 from app.services.oficinas import BuscaDeOficinas
 from app.services.precos import BuscaDePrecos
 
 logger = logging.getLogger(__name__)
 
 
-def create_app(
+def criar_leitor(settings: Settings) -> LeitorDeOrcamento | None:
+    """O leitor de fotos usa o mesmo Gemini do chat, com mais espaço na resposta."""
+    if settings.gemini_api_key is None:
+        return None
+    maior = settings.model_copy(
+        update={"llm_max_output_tokens": settings.orcamento_max_output_tokens}
+    )
+    return LeitorDeOrcamento(criar_servico_llm(maior))
+
+
+def create_app(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
     settings: Settings | None = None,
     *,
     agente: Agente | None = None,
     checkpointer: Any = None,
     oficinas: BuscaDeOficinas | None = None,
     precos: BuscaDePrecos | None = None,
+    leitor: Leitor | None = None,
 ) -> FastAPI:
     """Monta o app. Os testes passam o agente, o checkpointer e as buscas prontos (sem rede)."""
     settings = settings or load_settings()
@@ -94,6 +109,7 @@ def create_app(
     app.state.checkpointer = checkpointer
     app.state.oficinas = oficinas
     app.state.precos = precos
+    app.state.leitor = leitor or criar_leitor(settings)
     # Uma mensagem por vez em cada conversa (o servidor roda num processo só)
     app.state.travas = travas
 
@@ -112,4 +128,5 @@ def create_app(
     app.include_router(carros_router)
     app.include_router(oficinas_router)
     app.include_router(precos_router)
+    app.include_router(orcamentos_router)
     return app

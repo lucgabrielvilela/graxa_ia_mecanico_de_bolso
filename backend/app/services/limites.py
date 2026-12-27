@@ -26,6 +26,10 @@ LIMITE_GLOBAL = (
 LIMITE_DE_CONTAS = "Muitas contas novas criadas na sua rede hoje. Tenta de novo amanhã."
 LIMITE_DE_BUSCAS = "Você chegou no limite de {n} buscas de oficina por dia da demo. Volta amanhã!"
 LIMITE_GLOBAL_DE_BUSCAS = "A demo bateu o limite de buscas de oficina de hoje. Volta amanhã!"
+LIMITE_DE_LEITURAS = (
+    "Você chegou no limite de {n} fotos de orçamento por dia da demo. Volta amanhã!"
+)
+LIMITE_GLOBAL_DE_LEITURAS = "A demo bateu o limite de fotos de orçamento de hoje. Volta amanhã!"
 LIMITE_DE_PRECOS = "Você chegou no limite de {n} consultas de preço por dia da demo. Volta amanhã!"
 LIMITE_GLOBAL_DE_PRECOS = "A demo bateu o limite de consultas de preço de hoje. Volta amanhã!"
 
@@ -73,6 +77,16 @@ class Limites:
             [
                 (f"precos:{usuario_id}", s.limite_precos_por_conta, LIMITE_DE_PRECOS),
                 ("precos-global", s.limite_precos_global, LIMITE_GLOBAL_DE_PRECOS),
+            ]
+        )
+
+    async def leitura(self, usuario_id: uuid.UUID) -> str | None:
+        """Conta uma foto de orçamento lida. Devolve o aviso se passou do limite, senão None."""
+        s = self._settings
+        return await self._contar(
+            [
+                (f"leituras:{usuario_id}", s.limite_leituras_por_conta, LIMITE_DE_LEITURAS),
+                ("leituras-global", s.limite_leituras_global, LIMITE_GLOBAL_DE_LEITURAS),
             ]
         )
 

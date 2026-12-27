@@ -101,6 +101,13 @@ class Settings(BaseSettings):
     limite_precos_por_conta: int = Field(default=10, ge=1)
     limite_precos_global: int = Field(default=30, ge=1)
 
+    # Orçamento por foto (Gemini com visão). A foto não é guardada; só o texto mascarado.
+    orcamento_foto_max_bytes: int = Field(default=5_000_000, ge=100_000, le=20_000_000)
+    # A leitura devolve até 30 itens: precisa de mais espaço que uma resposta do chat
+    orcamento_max_output_tokens: int = Field(default=4096, ge=512, le=8192)
+    limite_leituras_por_conta: int = Field(default=5, ge=1)
+    limite_leituras_global: int = Field(default=100, ge=1)
+
     @model_validator(mode="after")
     def _langfuse_precisa_das_duas_chaves(self) -> Self:
         if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):
