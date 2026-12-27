@@ -67,15 +67,16 @@ describe("menu inicial", () => {
   const NO_MENU = { name: "O que o carro precisa hoje?" };
   const NO_CHAT = { name: "O que o carro tá fazendo?" };
 
-  it("é a primeira tela, e abre o mecânico e as oficinas", () => {
+  it("é a primeira tela, e abre o mecânico, as oficinas e a busca", () => {
     abrirApp({}, {}, "/");
 
     expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       expect.stringContaining("Falar com o expert"),
       expect.stringContaining("Oficinas perto"),
+      expect.stringContaining("Busca"),
     ]);
-    expect(screen.getAllByText("Em breve")).toHaveLength(2);
+    expect(screen.getAllByText("Em breve")).toHaveLength(1);
     expect(screen.queryByLabelText("Mensagem")).not.toBeInTheDocument();
   });
 
@@ -96,6 +97,36 @@ describe("menu inicial", () => {
     });
     expect(await screen.findByRole("heading", OFICINAS)).toBeInTheDocument();
     expect(screen.queryByRole("heading", NO_MENU)).not.toBeInTheDocument();
+  });
+
+  it("a busca de preço tem endereço próprio e volta pro menu", async () => {
+    const { usuario } = abrirApp({}, {}, "/");
+    const BUSCA = { name: "Busca de preço" };
+
+    await usuario.click(screen.getByRole("button", { name: /Busca/ }));
+    expect(await screen.findByRole("heading", BUSCA)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=busca");
+
+    await usuario.click(screen.getByRole("button", { name: "Voltar ao menu" }));
+    expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
+
+    act(() => {
+      globalThis.history.back();
+    });
+    expect(await screen.findByRole("heading", BUSCA)).toBeInTheDocument();
+  });
+
+  it("o endereço da busca abre direto, e de lá o expert leva ao chat", async () => {
+    const { usuario } = abrirApp(
+      { "GET /api/precos": () => respostaJson({ consulta: "x", ofertas: [{ url: "https://a.com.br/1", preco: 50 }] }) },
+      {},
+      "/?tela=busca",
+    );
+
+    await usuario.type(await screen.findByLabelText("Peça ou serviço"), "bateria{Enter}");
+    await usuario.click(await screen.findByRole("button", { name: "Pergunta pro expert" }));
+
+    expect(screen.getByRole("heading", NO_CHAT)).toBeInTheDocument();
   });
 
   it("o endereço das oficinas abre direto, e de lá o expert leva ao chat", async () => {

@@ -1665,3 +1665,150 @@ button:disabled {
     justify-content: center;
   }
 }
+
+/* ------------------------------------------------------------ busca de preço */
+
+.tela-busca {
+  max-width: 860px;
+}
+
+.busca-form input {
+  flex: 1 1 220px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.25);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+}
+
+.busca-form input::placeholder {
+  color: var(--texto-3);
+}
+
+.busca-form .botao-localizar:disabled {
+  opacity: 0.5;
+}
+
+.busca-aviso {
+  margin: 0;
+  color: var(--texto-2);
+  line-height: 1.5;
+}
+
+.busca-inicio {
+  display: grid;
+  gap: 14px;
+}
+
+.busca-exemplos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.busca-resultado {
+  display: grid;
+  gap: 14px;
+}
+
+/* A faixa é o que a pessoa veio ver: grande, com a luz do farol */
+.busca-faixa {
+  padding: 18px 20px;
+  border: 1px solid rgb(255 230 176 / 0.3);
+  border-radius: var(--raio);
+  background:
+    radial-gradient(120% 180% at 0% 0%, rgb(255 230 176 / 0.12), transparent 65%),
+    var(--vidro);
+}
+
+.busca-faixa p {
+  margin: 0;
+}
+
+.busca-faixa-rotulo {
+  color: var(--texto-2);
+  font-size: 14px;
+}
+
+.busca-faixa-valor {
+  color: var(--acento);
+  font-size: clamp(26px, 5vw, 38px);
+  font-weight: 800;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: -0.01em;
+}
+
+.busca-ofertas {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.busca-oferta {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--vidro);
+}
+
+.busca-oferta-preco {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.busca-oferta-texto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.busca-oferta-loja {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.busca-oferta-titulo {
+  overflow: hidden;
+  color: var(--texto-3);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.busca-oferta .botao-secundario {
+  display: inline-grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  color: var(--texto);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .busca-oferta {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .busca-oferta-texto {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .busca-form .botao-localizar {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
