@@ -19,10 +19,11 @@ interface Props {
   onOficinas: () => void;
   onBusca: () => void;
   onOrcamento: () => void;
+  onPrivacidade: () => void;
 }
 
 /** A porta de entrada: o expert em destaque e as outras ferramentas embaixo. */
-export function Menu({ onMecanico, onOficinas, onBusca, onOrcamento }: Readonly<Props>) {
+export function Menu({ onMecanico, onOficinas, onBusca, onOrcamento, onPrivacidade }: Readonly<Props>) {
   return (
     <main className="menu">
       <p className="menu-marca">Graxa.ia</p>
@@ -82,7 +83,12 @@ export function Menu({ onMecanico, onOficinas, onBusca, onOrcamento }: Readonly<
             </li>
           ))}
         </ul>
-        <p className="rodape">O Graxa.ia orienta, mas quem bate o martelo é o mecânico.</p>
+        <p className="rodape">
+          O Graxa.ia orienta, mas quem bate o martelo é o mecânico. ·{" "}
+          <button type="button" className="rodape-link" onClick={onPrivacidade}>
+            Privacidade
+          </button>
+        </p>
       </div>
     </main>
   );

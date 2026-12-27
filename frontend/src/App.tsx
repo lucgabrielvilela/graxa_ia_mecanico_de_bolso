@@ -14,17 +14,19 @@ import { Janela } from "./componentes/Janela";
 import { Lateral } from "./componentes/Lateral";
 import { Mensagens } from "./componentes/Mensagens";
 import { Menu } from "./componentes/Menu";
+import { PlanoB } from "./componentes/PlanoB";
 import { Viagem } from "./componentes/Viagem";
 
 // As ferramentas só baixam quando alguém abre (o mapa do Leaflet é pesado)
 const TelaOficinas = lazy(() => import("./oficinas/TelaOficinas"));
 const TelaBusca = lazy(() => import("./busca/TelaBusca"));
 const TelaOrcamento = lazy(() => import("./orcamento/TelaOrcamento"));
+const TelaPrivacidade = lazy(() => import("./privacidade/TelaPrivacidade"));
 
 type Painel = "historico" | "zerar" | null;
 /** As telas do menu além do chat: cada uma tem o seu ?tela= no endereço. */
-type Ferramenta = "oficinas" | "busca" | "orcamento";
-const FERRAMENTAS: readonly string[] = ["oficinas", "busca", "orcamento"] satisfies Ferramenta[];
+type Ferramenta = "oficinas" | "busca" | "orcamento" | "privacidade";
+const FERRAMENTAS: readonly string[] = ["oficinas", "busca", "orcamento", "privacidade"] satisfies Ferramenta[];
 
 interface Props {
   /** Os testes passam um cliente com fetch falso; no app, ele é criado aqui. */
@@ -198,6 +200,9 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
           onOrcamento={() => {
             abrirFerramenta("orcamento");
           }}
+          onPrivacidade={() => {
+            abrirFerramenta("privacidade");
+          }}
         />
       )}
 
@@ -224,6 +229,16 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
               onVoltar={irProMenu}
               onExpert={() => {
                 irPara(null);
+              }}
+            />
+          )}
+          {ferramenta === "privacidade" && (
+            <TelaPrivacidade
+              cliente={cliente}
+              onVoltar={irProMenu}
+              onApagado={() => {
+                setConversas([]);
+                nova();
               }}
             />
           )}
@@ -274,6 +289,17 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
                 pergunta={estado.pergunta}
                 ocupado={estado.ocupado}
                 onResponder={(opcao) => void enviar(opcao)}
+              />
+            )}
+
+            {estado.semExpert && !estado.ocupado && (
+              <PlanoB
+                onOficinas={() => {
+                  abrirFerramenta("oficinas");
+                }}
+                onBusca={() => {
+                  abrirFerramenta("busca");
+                }}
               />
             )}
 

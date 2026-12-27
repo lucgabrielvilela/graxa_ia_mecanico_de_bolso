@@ -14,6 +14,8 @@ export interface EstadoChat {
   etapa: Etapa | null;
   ocupado: boolean;
   carregando: boolean;
+  /** O expert parou (cota do Gemini ou limite do dia): a tela mostra o que ainda funciona. */
+  semExpert: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ export type Acao =
   | { tipo: "enviar"; texto: string }
   | { tipo: "conversa_criada"; conversa: string }
   | { tipo: "evento"; conversa: string; evento: EventoChat }
-  | { tipo: "falha"; conversa: string | null; mensagem: string }
+  | { tipo: "falha"; conversa: string | null; mensagem: string; limite?: boolean }
   | { tipo: "fim"; conversa: string | null };
 
 export const INICIAL: EstadoChat = {
@@ -37,6 +39,7 @@ export const INICIAL: EstadoChat = {
   etapa: null,
   ocupado: false,
   carregando: false,
+  semExpert: false,
 };
 
 function comBolha(estado: EstadoChat, bolha: Omit<Bolha, "id">): Bolha[] {
@@ -87,6 +90,7 @@ function aoEvento(estado: EstadoChat, evento: EventoChat): EstadoChat {
           texto: evento.dados.texto,
           risco: evento.dados.nivel_risco,
         }),
+        semExpert: evento.dados.origem === "erro",
       };
     case "erro":
       return { ...estado, etapa: null, bolhas: comBolha(estado, { autor: "erro", texto: evento.dados.mensagem }) };
@@ -134,6 +138,7 @@ export function reduzir(estado: EstadoChat, acao: Acao): EstadoChat {
         carregando: false,
         etapa: null,
         bolhas: comBolha(estado, { autor: "erro", texto: acao.mensagem }),
+        semExpert: acao.limite === true,
       };
     case "fim":
       return { ...estado, ocupado: false, etapa: null };
