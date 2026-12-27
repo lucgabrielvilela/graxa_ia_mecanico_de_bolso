@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.models import Conversation, UsageCounter, User
+from app.repositories.models import Budget, Conversation, UsageCounter, User
 
 BYTES_DO_TOKEN = 32
 MAX_TITULO = 80
@@ -45,6 +45,20 @@ class RepositorioContas:
             select(User.id).where(User.token_hash == hash_do_token(token))
         )
         return resultado
+
+    async def paradas_desde(self, corte: datetime, limite: int) -> list[uuid.UUID]:
+        """Contas criadas antes do corte que não conversaram nem conferiram orçamento depois."""
+        conversou = select(Conversation.id).where(
+            Conversation.user_id == User.id, Conversation.updated_at >= corte
+        )
+        conferiu = select(Budget.id).where(Budget.user_id == User.id, Budget.created_at >= corte)
+        consulta = (
+            select(User.id)
+            .where(User.created_at < corte, ~conversou.exists(), ~conferiu.exists())
+            .order_by(User.created_at)
+            .limit(limite)
+        )
+        return list((await self._sessao.scalars(consulta)).all())
 
     async def apagar(self, usuario_id: uuid.UUID) -> None:
         """Apaga a conta; carros, histórico e conversas vão junto (cascata)."""

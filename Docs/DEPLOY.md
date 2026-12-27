@@ -21,6 +21,7 @@ A demo roda em três serviços grátis:
    No boot, o container aplica as migrações (`alembic upgrade head`) e atualiza a base do RAG. Se a migração falhar, a versão nova não sobe e a anterior continua no ar.
 3. **Vercel:** importe o repositório com *Root Directory* `frontend`. Variável `VITE_API_URL` = URL do Render (`https://graxa-ia-api.onrender.com`). O `vercel.json` já traz os cabeçalhos de segurança e a CSP libera `*.onrender.com`.
 4. **GitHub:** em Settings > Secrets and variables > Actions > Variables, crie `BACKEND_URL` com a URL do Render. O workflow *Manter a demo acordada* passa a pingar `/health` a cada 14 minutos, e o Render não dorme.
+5. **Limpeza:** em Secrets, crie `DATABASE_URL_PRODUCAO` com a mesma URL do Neon. O workflow *Limpeza do banco* roda toda madrugada (`scripts.limpar_banco`): apaga contadores de uso de mais de uma semana, respostas vencidas do OpenStreetMap e do Tavily e contas sem uso há mais de 30 dias (`DIAS_CONTA_PARADA`), com tudo o que é delas. Dá pra rodar na mão pela aba Actions.
 
 Conferência rápida depois do deploy:
 
