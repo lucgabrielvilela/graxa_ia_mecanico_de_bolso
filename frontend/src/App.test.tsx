@@ -78,7 +78,7 @@ describe("menu inicial", () => {
       expect.stringContaining("Conferir orçamento"),
       "Privacidade",
     ]);
-    expect(screen.getAllByText("Em breve")).toHaveLength(1);
+    expect(screen.queryByText("Em breve")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Mensagem")).not.toBeInTheDocument();
   });
 

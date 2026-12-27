@@ -1,18 +1,5 @@
-import type { ReactNode } from "react";
-
 import { Cena } from "./Cena";
-import { IconeBusca, IconeLivro, IconeMapa, IconeRecibo, IconeSeta } from "./Icones";
-
-interface EmBreve {
-  nome: string;
-  descricao: string;
-  icone: ReactNode;
-}
-
-/** O que ainda vem: aparece no menu, mas não abre nada. */
-const EM_BREVE: EmBreve[] = [
-  { nome: "Manual do carro", descricao: "O que o manual do teu carro diz", icone: <IconeLivro /> },
-];
+import { IconeBusca, IconeMapa, IconeRecibo, IconeSeta } from "./Icones";
 
 interface Props {
   onMecanico: () => void;
@@ -74,14 +61,6 @@ export function Menu({ onMecanico, onOficinas, onBusca, onOrcamento, onPrivacida
               </span>
             </button>
           </li>
-          {EM_BREVE.map(({ nome, descricao, icone }) => (
-            <li key={nome} className="cartao">
-              {icone}
-              <span className="cartao-nome">{nome}</span>
-              <span className="cartao-descricao">{descricao}</span>
-              <span className="cartao-selo">Em breve</span>
-            </li>
-          ))}
         </ul>
         <p className="rodape">
           O Graxa.ia orienta, mas quem bate o martelo é o mecânico. ·{" "}
