@@ -385,8 +385,8 @@ button:disabled {
 
 .cartoes {
   display: grid;
-  /* Quatro ferramentas: duas por linha, sem uma sobrando sozinha */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Três ferramentas lado a lado, do mesmo tamanho */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
   margin: 16px 0 18px;
@@ -394,12 +394,15 @@ button:disabled {
   list-style: none;
 }
 
+/* Ícone e seta em cima, nome e descrição embaixo: cabe em três colunas */
 .cartao {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 16px 18px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  gap: 6px 12px;
+  height: 100%;
+  padding: 18px;
   border: 1px solid var(--borda);
   border-radius: 20px;
   background: var(--vidro);
@@ -412,6 +415,9 @@ button:disabled {
 }
 
 .cartao-nome {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 8px;
   font-size: 17px;
   line-height: 1.25;
   font-weight: 700;
@@ -420,16 +426,10 @@ button:disabled {
 
 .cartao-descricao {
   grid-column: 1 / -1;
-  grid-row: 2;
+  grid-row: 3;
   color: var(--texto-2);
   font-size: 14.5px;
   line-height: 1.4;
-}
-
-.cartao-selo {
-  color: var(--texto-3);
-  font-size: 13px;
-  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------ início */
@@ -1300,8 +1300,23 @@ button:disabled {
     gap: 10px;
   }
 
+  /* No celular volta a ser uma linha: ícone, nome e seta, descrição embaixo */
   .cartao {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 4px 12px;
     padding: 13px 16px;
+  }
+
+  .cartao-nome {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+  }
+
+  .cartao-descricao {
+    grid-row: 2;
   }
 
   .partida {
