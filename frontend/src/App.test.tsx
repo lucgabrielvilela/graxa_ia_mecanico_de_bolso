@@ -76,6 +76,7 @@ describe("menu inicial", () => {
       expect.stringContaining("Oficinas perto"),
       expect.stringContaining("Busca"),
       expect.stringContaining("Conferir orçamento"),
+      "Privacidade",
     ]);
     expect(screen.getAllByText("Em breve")).toHaveLength(1);
     expect(screen.queryByLabelText("Mensagem")).not.toBeInTheDocument();
@@ -336,6 +337,96 @@ describe("começo do chat", () => {
     abrirApp({ "GET /api/conversas": () => respostaJson({ detail: "Limite de hoje" }, 429) });
 
     expect(await screen.findByText("Limite de hoje")).toBeInTheDocument();
+  });
+});
+
+describe("plano B e privacidade", () => {
+  const ID = "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b";
+
+  it("quando a cota acaba, mostra o que continua funcionando e leva até lá", async () => {
+    const { usuario } = abrirApp({
+      "POST /api/conversas": () => respostaJson({ id: ID }, 201),
+      [`POST /api/conversas/${ID}/mensagens`]: () =>
+        respostaSSE([
+          {
+            tipo: "resposta",
+            dados: { ...RESPOSTA, texto: "O mecânico de bolso bateu o limite de uso de hoje.", origem: "erro", nivel_risco: null },
+          },
+        ]),
+    });
+
+    await usuario.click(screen.getByRole("button", { name: "Tá saindo um chiado quando eu freio" }));
+
+    const plano = await screen.findByRole("complementary", { name: "Enquanto o expert descansa" });
+    expect(within(plano).getByRole("link", { name: "Ver a demo gravada" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("github.com/lucgabrielvilela/graxa_ia_mecanico_de_bolso"),
+    );
+    await usuario.click(within(plano).getByRole("button", { name: "Preço de peça" }));
+    expect(await screen.findByRole("heading", { name: "Busca de preço" })).toBeInTheDocument();
+  });
+
+  it("o limite do dia (429) também mostra o plano B, que leva às oficinas", async () => {
+    const { usuario } = abrirApp({
+      "POST /api/conversas": () => respostaJson({ id: ID }, 201),
+      [`POST /api/conversas/${ID}/mensagens`]: () => respostaJson({ detail: "Chegou no limite de hoje." }, 429),
+    });
+
+    await usuario.click(screen.getByRole("button", { name: "Tá saindo um chiado quando eu freio" }));
+    await usuario.click(await screen.findByRole("button", { name: "Oficinas perto" }));
+
+    expect(await screen.findByRole("heading", { name: "Oficinas perto" })).toBeInTheDocument();
+  });
+
+  it("erro comum não mostra o plano B", async () => {
+    const { usuario } = abrirApp({
+      "POST /api/conversas": () => respostaJson({ id: ID }, 201),
+      [`POST /api/conversas/${ID}/mensagens`]: () => respostaJson({ detail: "Mensagem grande demais." }, 422),
+    });
+
+    await usuario.click(screen.getByRole("button", { name: "Tá saindo um chiado quando eu freio" }));
+
+    expect(await screen.findByText("Mensagem grande demais.")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Enquanto o expert descansa" })).not.toBeInTheDocument();
+  });
+
+  it("a política de privacidade abre pelo menu e apaga os dados do aparelho", async () => {
+    const { usuario, chamadas } = abrirApp(
+      {
+        "GET /api/conversas": () => respostaJson([CONVERSA]),
+        "DELETE /api/sessao": () => new Response(null, { status: 204 }),
+      },
+      {},
+      "/",
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Privacidade" }));
+    expect(await screen.findByRole("heading", { name: "Privacidade" })).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=privacidade");
+    expect(screen.getByText(/A foto do orçamento: é lida e descartada/u)).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Apagar meus dados" }));
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    await usuario.click(screen.getByRole("button", { name: "Apagar meus dados" }));
+    await usuario.click(screen.getByRole("button", { name: "Sim, apagar tudo" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("os dados deste aparelho foram apagados");
+    expect(chamadas.some((c) => c.metodo === "DELETE" && c.caminho === "/api/sessao")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Apagar meus dados" })).not.toBeInTheDocument();
+  });
+
+  it("falha ao apagar avisa e deixa tentar de novo", async () => {
+    const { usuario } = abrirApp(
+      { "DELETE /api/sessao": () => respostaJson({ detail: "Não deu pra apagar agora." }, 500) },
+      {},
+      "/?tela=privacidade",
+    );
+
+    await usuario.click(await screen.findByRole("button", { name: "Apagar meus dados" }));
+    await usuario.click(screen.getByRole("button", { name: "Sim, apagar tudo" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não deu pra apagar agora.");
+    expect(screen.getByRole("button", { name: "Sim, apagar tudo" })).toBeEnabled();
   });
 });
 

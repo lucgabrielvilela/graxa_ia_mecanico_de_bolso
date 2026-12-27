@@ -7,6 +7,11 @@ function mensagemDe(erro: unknown): string {
   return erro instanceof ErroApi ? erro.message : FORA_DO_AR;
 }
 
+/** 429: a conta, o IP ou a demo inteira chegou no limite do dia. */
+function bateuLimite(erro: unknown): boolean {
+  return erro instanceof ErroApi && erro.status === 429;
+}
+
 /**
  * Liga o estado do chat à API: abrir conversa, mandar mensagem e receber os eventos.
  *
@@ -72,7 +77,7 @@ export function useChat(cliente: ClienteApi, aoMudarConversas: () => void) {
           despachar({ tipo: "evento", conversa: alvo, evento });
         });
       } catch (erro) {
-        despachar({ tipo: "falha", conversa, mensagem: mensagemDe(erro) });
+        despachar({ tipo: "falha", conversa, mensagem: mensagemDe(erro), limite: bateuLimite(erro) });
       } finally {
         respondendo.current.delete(inicial);
         respondendo.current.delete(conversa);
