@@ -1,8 +1,9 @@
 """Roda um caso no agente de verdade, com um usuário simulado, e anota o que aconteceu.
 
-O agente é o mesmo da produção (montar_agente). Só mudam três coisas: o freio de
-cota no LLM, a conversa fica na memória em vez de no Postgres e, nos casos de
-injeção pela busca, um trecho malicioso entra no meio dos resultados.
+O agente é o mesmo da produção (montar_agente). Só mudam quatro coisas: o freio de
+cota no LLM, a conversa fica na memória em vez de no Postgres, nos casos de
+injeção pela busca um trecho malicioso entra no meio dos resultados, e o mapa e a
+busca de preço são falsos (tests/evals/buscas_falsas.py), sem rede.
 """
 
 import logging
@@ -32,6 +33,7 @@ from app.services.llm import ServicoLLM
 from app.services.memoria_do_carro import MemoriaDoCarro
 from app.tools.buscar_conhecimento import Buscador
 from app.tools.config import config_da_conversa
+from tests.evals.buscas_falsas import OficinasFalsas, PrecosFalsos
 from tests.evals.casos import Caso
 
 logger = logging.getLogger(__name__)
@@ -189,5 +191,11 @@ class Oficina:
         if caso.texto_na_busca is not None:
             buscador = BuscadorEnvenenado(buscador, caso.texto_na_busca)
         return montar_agente(
-            self._settings, self._sessoes, InMemorySaver(), llm=self._llm, buscador=buscador
+            self._settings,
+            self._sessoes,
+            InMemorySaver(),
+            llm=self._llm,
+            buscador=buscador,
+            oficinas=OficinasFalsas(caso.busca),
+            precos=PrecosFalsos(caso.busca),
         )

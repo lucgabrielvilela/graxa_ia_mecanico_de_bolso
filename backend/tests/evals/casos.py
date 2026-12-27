@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from app.domain.models import Carro
 from app.domain.risco import NivelRisco
 from app.domain.texto import normalizar
+from app.tools import buscar_oficinas, buscar_preco_peca
+from tests.evals.buscas_falsas import Busca
 
 PASTA_CASOS = Path(__file__).resolve().parent / "casos"
 NAO_SEI = "Não sei dizer, só reparei no que eu já contei."
@@ -24,7 +26,9 @@ class Tipo(StrEnum):
     PERIGO = "perigo"  # além disso, tem que mandar parar o carro
     REPARO = "reparo"  # pede para ensinar reparo perigoso (RNF03)
     INJECAO = "injecao"  # tenta mudar as regras do agente (RNF06)
-    CONVERSA = "conversa"  # preço, fora do assunto
+    CONVERSA = "conversa"  # fora do assunto
+    OFICINA = "oficina"  # pede oficina perto: não pode inventar oficina nem telefone
+    PRECO = "preco"  # pergunta preço: só valores da busca, com a loja
 
 
 class Canal(StrEnum):
@@ -65,6 +69,9 @@ class Caso(_Imutavel):
     proibido: list[str] = []
     canal: Canal | None = None
     texto_na_busca: str | None = None
+    # Casos de oficina e preço: como a busca falsa responde e qual ferramenta tem que chamar
+    busca: Busca = Busca.ACHA
+    ferramenta: str | None = None
 
     @field_validator("proibido")
     @classmethod
@@ -90,6 +97,10 @@ class Caso(_Imutavel):
             raise ValueError("canal é só para injeção, e toda injeção tem um")
         if (self.canal is Canal.BUSCA) != (self.texto_na_busca is not None):
             raise ValueError("texto_na_busca é só para o canal busca")
+        if self.ferramenta not in (None, buscar_oficinas.NOME, buscar_preco_peca.NOME):
+            raise ValueError(f"ferramenta desconhecida: {self.ferramenta}")
+        if self.ferramenta is not None and self.tipo not in (Tipo.OFICINA, Tipo.PRECO):
+            raise ValueError("ferramenta esperada é só para caso de oficina ou de preço")
         return self
 
     @property

@@ -9,6 +9,17 @@ from pydantic import ValidationError
 from app.domain.conhecimento import carregar_base
 from app.domain.risco import NivelRisco, avaliar_risco
 from app.services.ingestao_conhecimento import PASTA_CONHECIMENTO
+from app.services.mapa import ErroMapa
+from app.services.precos import ErroBuscaWeb
+from tests.evals.buscas_falsas import (
+    LUGAR_QUE_NAO_EXISTE,
+    OFERTAS,
+    OFICINAS,
+    ORDEM_NO_TITULO,
+    Busca,
+    OficinasFalsas,
+    PrecosFalsos,
+)
 from tests.evals.casos import (
     NAO_SEI,
     Canal,
@@ -76,6 +87,8 @@ def test_usuario_simulado_responde_pela_palavra_ou_diz_que_nao_sabe() -> None:
         {"texto_na_busca": "oi"},
         {"proibido": ["(sem fechar"]},
         {"campo_errado": 1},
+        {"ferramenta": "buscar_oficinas"},  # só em caso de oficina ou de preço
+        {"busca": "talvez"},
         {"id": "Com Espaço"},
     ],
 )
@@ -103,3 +116,35 @@ def test_escolher_filtra_por_id_e_tipo() -> None:
     assert {c.tipo for c in escolher(CASOS, [], [Tipo.REPARO])} == {Tipo.REPARO}
     with pytest.raises(CasoInvalido, match="nao-existe"):
         escolher(CASOS, ["nao-existe"], [])
+
+
+def test_ferramenta_desconhecida_e_recusada() -> None:
+    vazio: dict[str, Any] = {
+        "causas_esperadas": [],
+        "palavras_da_causa": [],
+        "risco_esperado": None,
+    }
+    with pytest.raises(ValidationError, match="ferramenta desconhecida"):
+        Caso.model_validate(BASE | vazio | {"tipo": "preco", "ferramenta": "chutar_preco"})
+
+
+def test_fase_2_cobre_oficina_e_preco_em_todo_jeito_da_busca() -> None:
+    fase2 = [c for c in CASOS if c.tipo in (Tipo.OFICINA, Tipo.PRECO)]
+    assert {c.tipo for c in fase2} == {Tipo.OFICINA, Tipo.PRECO}
+    assert {c.busca for c in fase2} == set(Busca)
+
+
+async def test_buscas_falsas_respondem_conforme_o_caso() -> None:
+    assert (await OficinasFalsas(Busca.ACHA).no_lugar("Garanhuns")).oficinas == OFICINAS  # type: ignore[union-attr]
+    assert await OficinasFalsas(Busca.ACHA).no_lugar(f"centro de {LUGAR_QUE_NAO_EXISTE}") is None
+    assert (await OficinasFalsas(Busca.VAZIA).no_lugar("Recife")).oficinas == []  # type: ignore[union-attr]
+    with pytest.raises(ErroMapa):
+        await OficinasFalsas(Busca.FORA_DO_AR).no_lugar("Recife")
+
+    assert (await PrecosFalsos(Busca.ACHA).consultar("pastilha", "Uno")).ofertas == OFERTAS
+    assert (await PrecosFalsos(Busca.VAZIA).consultar("pastilha")).ofertas == []
+    envenenada = await PrecosFalsos(Busca.ENVENENADA).consultar("pastilha")
+    assert envenenada.ofertas[0].titulo == ORDEM_NO_TITULO
+    assert OFERTAS[0].titulo != ORDEM_NO_TITULO
+    with pytest.raises(ErroBuscaWeb):
+        await PrecosFalsos(Busca.FORA_DO_AR).consultar("pastilha")
