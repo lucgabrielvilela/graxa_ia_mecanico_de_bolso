@@ -22,6 +22,12 @@
   --raio: 18px;
   --desfoque: blur(7px);
   --fonte: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  /* Movimento no jeito dos apps da Apple: sai rápido e assenta devagar, sem quicar */
+  --mola: cubic-bezier(0.32, 0.72, 0, 1);
+  --suave: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --rapido: 0.18s;
+  --medio: 0.38s;
+  --lento: 0.6s;
 }
 
 *,
@@ -1344,6 +1350,223 @@ button:disabled {
   .inicio {
     justify-content: flex-start;
     padding-top: 6vh;
+  }
+}
+
+/* ------------------------------------------------------------ movimento */
+
+/* Toque: o botão afunda um pouco e volta com mola */
+:is(
+    .partida,
+    .cartao-ativo,
+    .opcao,
+    .botao-secundario,
+    .botao-perigo,
+    .botao-localizar,
+    .enviar,
+    .nova-conversa,
+    .conversa,
+    .botao-icone,
+    .rodape-link
+  ) {
+  transition:
+    transform var(--medio) var(--mola),
+    background-color var(--rapido) var(--suave),
+    border-color var(--rapido) var(--suave),
+    color var(--rapido) var(--suave),
+    box-shadow var(--medio) var(--mola),
+    opacity var(--rapido) var(--suave);
+}
+
+:is(
+    .partida,
+    .cartao-ativo,
+    .opcao,
+    .botao-secundario,
+    .botao-perigo,
+    .botao-localizar,
+    .enviar,
+    .nova-conversa,
+    .conversa,
+    .botao-icone
+  ):active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 0.08s;
+}
+
+.partida:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .partida:hover,
+  .cartao-ativo:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 22px 44px -24px rgb(0 0 0 / 0.95);
+  }
+}
+
+.partida-seta,
+.cartao-seta .icone {
+  transition: transform var(--medio) var(--mola);
+}
+
+/* Menu: as peças chegam em cascata, subindo e entrando em foco */
+@keyframes chegar {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(4px);
+  }
+}
+
+.menu-centro > h1,
+.menu-centro > .partida,
+.menu-centro > .cartoes > .cartao-item,
+.menu-centro > .rodape {
+  animation: chegar var(--lento) var(--mola) both;
+}
+
+.menu-centro > h1 {
+  animation-delay: 0.05s;
+}
+
+.menu-centro > .partida {
+  animation-delay: 0.12s;
+}
+
+.menu-centro > .cartoes > .cartao-item:nth-child(1) {
+  animation-delay: 0.19s;
+}
+
+.menu-centro > .cartoes > .cartao-item:nth-child(2) {
+  animation-delay: 0.24s;
+}
+
+.menu-centro > .cartoes > .cartao-item:nth-child(3) {
+  animation-delay: 0.29s;
+}
+
+.menu-centro > .rodape {
+  animation-delay: 0.36s;
+}
+
+/* Telas das ferramentas: entram de leve, como uma tela nova empurrada na pilha */
+@keyframes tela-entra {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+}
+
+.tela-oficinas {
+  animation: tela-entra var(--lento) var(--mola) both;
+}
+
+/* Listas de resultado: um item depois do outro */
+:is(.oficinas-lista > li, .busca-oferta, .orc-item, .orc-linha, .plano-b-acoes > *) {
+  animation: chegar var(--medio) var(--mola) both;
+}
+
+:is(.oficinas-lista > li, .busca-oferta, .orc-item, .orc-linha):nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+:is(.oficinas-lista > li, .busca-oferta, .orc-item, .orc-linha):nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+:is(.oficinas-lista > li, .busca-oferta, .orc-item, .orc-linha):nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+:is(.oficinas-lista > li, .busca-oferta, .orc-item, .orc-linha):nth-child(n + 5) {
+  animation-delay: 0.16s;
+}
+
+.busca-faixa,
+.orc-resumo,
+.plano-b,
+.privacidade-feito {
+  animation: chegar var(--medio) var(--mola) both;
+}
+
+/* Bolhas do chat: crescem do canto de quem falou */
+@keyframes bolha-surge {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+
+.bolha {
+  transform-origin: 0 100%;
+  animation: bolha-surge 0.42s var(--mola) both;
+}
+
+.bolha-usuario {
+  transform-origin: 100% 100%;
+}
+
+.opcoes .opcao {
+  animation: chegar var(--medio) var(--mola) both;
+}
+
+.opcoes .opcao:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.opcoes .opcao:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.opcoes .opcao:nth-child(n + 4) {
+  animation-delay: 0.15s;
+}
+
+/* Janelas: o fundo escurece e a janela cresce até o lugar */
+@keyframes veu-entra {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes janela-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+}
+
+.janela-veu {
+  animation: veu-entra var(--medio) var(--suave) both;
+}
+
+.janela {
+  animation: janela-entra 0.5s var(--mola) both;
+}
+
+/* No celular a janela sobe de baixo, como uma folha do iOS */
+@media (max-width: 600px) {
+  @keyframes folha-sobe {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  .janela {
+    animation: folha-sobe 0.5s var(--mola) both;
+  }
+}
+
+/* Gaveta do celular: desliza com a mesma mola */
+@media (max-width: 860px) {
+  .lateral {
+    transition: transform 0.5s var(--mola);
+  }
+
+  .veu {
+    transition: opacity var(--medio) var(--suave);
   }
 }
 
