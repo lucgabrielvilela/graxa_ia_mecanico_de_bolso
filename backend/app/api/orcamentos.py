@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from app.api.deps import Usuario, get_limites, get_settings
 from app.core.config import Settings
 from app.domain.orcamento import OrcamentoLido
+from app.services.conferencia import Conferencia, ConferenciaDeOrcamento, OrcamentoConfirmado
 from app.services.leitor_orcamento import ErroDeLeitura, Motivo, tipo_da_imagem
 from app.services.limites import Limites
 from app.services.llm import CotaEsgotada, ErroLLM
@@ -84,3 +85,22 @@ async def ler_orcamento(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, LEITURA_FORA_DO_AR) from erro
     # O leitor já mascara; aqui de novo, porque o que sai para o navegador não pode vazar
     return lido.mascarado()
+
+
+def get_conferencia(request: Request) -> ConferenciaDeOrcamento:
+    conferencia: ConferenciaDeOrcamento = request.app.state.conferencia
+    return conferencia
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def conferir_orcamento(
+    orcamento: OrcamentoConfirmado,
+    usuario: Usuario,
+    conferencia: Annotated[ConferenciaDeOrcamento, Depends(get_conferencia)],
+    limites: Annotated[Limites, Depends(get_limites)],
+) -> Conferencia:
+    """Guarda o orçamento que o usuário conferiu e diz, item a item, se está acima do normal."""
+    aviso = await limites.conferencia(usuario)
+    if aviso is not None:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, aviso)
+    return await conferencia.conferir(usuario, orcamento)

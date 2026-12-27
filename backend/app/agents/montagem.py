@@ -22,6 +22,7 @@ from app.tools import (
     buscar_oficinas,
     buscar_preco_peca,
     diagnosticar,
+    precos_locais,
     salvar_carro,
 )
 
@@ -83,6 +84,7 @@ def montar_agente(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
         [
             diagnosticar.criar_ferramenta(subagente, memoria),
             buscar_oficinas.criar_ferramenta(oficinas),
+            precos_locais.criar_ferramenta(sessoes),
             buscar_preco_peca.criar_ferramenta(precos, Limites(sessoes, settings).preco_global),
         ],
         memoria,

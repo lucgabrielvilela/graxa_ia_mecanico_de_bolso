@@ -30,6 +30,7 @@ from app.tools import (
     buscar_oficinas,
     buscar_preco_peca,
     diagnosticar,
+    precos_locais,
     salvar_carro,
 )
 from app.tools.config import config_da_conversa
@@ -82,6 +83,7 @@ _ETAPA_DO_ORQUESTRADOR = {
     diagnosticar.NOME: Etapa.DIAGNOSTICANDO,
     buscar_oficinas.NOME: Etapa.BUSCANDO_OFICINAS,
     buscar_preco_peca.NOME: Etapa.BUSCANDO_PRECO,
+    precos_locais.NOME: Etapa.BUSCANDO_PRECO,
 }
 
 

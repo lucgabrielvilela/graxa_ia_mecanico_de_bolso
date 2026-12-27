@@ -30,6 +30,9 @@ LIMITE_DE_LEITURAS = (
     "Você chegou no limite de {n} fotos de orçamento por dia da demo. Volta amanhã!"
 )
 LIMITE_GLOBAL_DE_LEITURAS = "A demo bateu o limite de fotos de orçamento de hoje. Volta amanhã!"
+LIMITE_DE_CONFERENCIAS = (
+    "Você chegou no limite de {n} orçamentos conferidos por dia da demo. Volta amanhã!"
+)
 LIMITE_DE_PRECOS = "Você chegou no limite de {n} consultas de preço por dia da demo. Volta amanhã!"
 LIMITE_GLOBAL_DE_PRECOS = "A demo bateu o limite de consultas de preço de hoje. Volta amanhã!"
 
@@ -87,6 +90,16 @@ class Limites:
             [
                 (f"leituras:{usuario_id}", s.limite_leituras_por_conta, LIMITE_DE_LEITURAS),
                 ("leituras-global", s.limite_leituras_global, LIMITE_GLOBAL_DE_LEITURAS),
+            ]
+        )
+
+    async def conferencia(self, usuario_id: uuid.UUID) -> str | None:
+        """Conta um orçamento conferido (cada um pode buscar preço na web)."""
+        s = self._settings
+        return await self._contar(
+            [
+                (f"conferencias:{usuario_id}", s.limite_leituras_por_conta, LIMITE_DE_CONFERENCIAS),
+                ("conferencias-global", s.limite_leituras_global, LIMITE_GLOBAL_DE_LEITURAS),
             ]
         )
 
