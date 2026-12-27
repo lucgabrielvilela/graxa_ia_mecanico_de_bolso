@@ -36,6 +36,7 @@ from app.core.config import Settings, load_settings
 from app.core.logs import configure_logging
 from app.core.observability import VERSAO, callback_langfuse, create_langfuse, init_sentry
 from app.repositories.database import create_engine
+from app.services.conferencia import ConferenciaDeOrcamento
 from app.services.leitor_orcamento import LeitorDeOrcamento
 from app.services.limites import Limites
 from app.services.llm import criar_servico_llm
@@ -110,6 +111,7 @@ def create_app(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
     app.state.oficinas = oficinas
     app.state.precos = precos
     app.state.leitor = leitor or criar_leitor(settings)
+    app.state.conferencia = ConferenciaDeOrcamento(sessoes, precos, app.state.limites.preco_global)
     # Uma mensagem por vez em cada conversa (o servidor roda num processo só)
     app.state.travas = travas
 

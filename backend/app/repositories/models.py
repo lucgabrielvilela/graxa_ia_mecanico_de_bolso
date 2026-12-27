@@ -16,6 +16,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -26,6 +27,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.core.config import EMBEDDING_DIMENSIONS
 from app.domain.models import ANO_MAXIMO, ANO_MINIMO
+from app.domain.orcamento import TipoItem
 from app.domain.risco import NivelRisco
 
 # Nomes fixos para índices e constraints, para as migrações saírem sempre iguais
@@ -189,3 +191,57 @@ class KnowledgeChunk(TimestampMixin, Base):
     content_hash: Mapped[str] = mapped_column(String(64))
     embedding_model: Mapped[str] = mapped_column(String(60))
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+
+
+_TIPOS_DE_ITEM = ", ".join(f"'{tipo.value}'" for tipo in TipoItem)
+
+
+class Budget(TimestampMixin, Base):
+    """Orçamento que o usuário conferiu (RF09): alimenta a base de preço da cidade (RF10).
+
+    Só texto mascarado entra aqui; a foto nunca é guardada (RNF05).
+    """
+
+    __tablename__ = "budgets"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Apagar o usuário apaga os orçamentos dele (LGPD: "apagar meus dados")
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Nome da cidade sem acento, caixa nem UF: é por ela que a base é consultada
+    city_key: Mapped[str] = mapped_column(String(80), index=True)
+    city: Mapped[str] = mapped_column(String(80))
+    shop: Mapped[str | None] = mapped_column(String(120))
+    budget_date: Mapped[date | None] = mapped_column(Date)
+
+    items: Mapped[list["BudgetItem"]] = relationship(
+        back_populates="budget", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class BudgetItem(Base):
+    """Uma linha do orçamento: peça, mão de obra ou outro, com o valor."""
+
+    __tablename__ = "budget_items"
+    __table_args__ = (
+        CheckConstraint(f"kind IN ({_TIPOS_DE_ITEM})", name="kind_valid"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("total >= 0", name="total_non_negative"),
+        # A comparação procura o mesmo item (pela chave) do mesmo tipo
+        Index("ix_budget_items_item_key_kind", "item_key", "kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("budgets.id", ondelete="CASCADE"), index=True
+    )
+    description: Mapped[str] = mapped_column(String(120))
+    # "pastilha freio": junta o mesmo item escrito de jeitos diferentes
+    item_key: Mapped[str | None] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(20))
+    quantity: Mapped[float] = mapped_column(Numeric(10, 2, asdecimal=False))
+    total: Mapped[float] = mapped_column(Numeric(12, 2, asdecimal=False))
+    unit_price: Mapped[float] = mapped_column(Numeric(12, 2, asdecimal=False))
+
+    budget: Mapped[Budget] = relationship(back_populates="items")
