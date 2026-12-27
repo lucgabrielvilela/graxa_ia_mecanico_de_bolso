@@ -113,3 +113,53 @@ export interface ResultadoPrecos {
   ofertas: Oferta[];
   aviso: string;
 }
+
+/** Linha de um orçamento: peça, mão de obra (serviço) ou outro. */
+export type TipoItem = "peca" | "mao_de_obra" | "outro";
+
+export interface ItemOrcamento {
+  descricao: string;
+  tipo: TipoItem;
+  quantidade: number;
+  valor_total: number;
+}
+
+/** O que a IA leu na foto, já com os dados pessoais mascarados pelo servidor. */
+export interface OrcamentoLido {
+  itens: ItemOrcamento[];
+  total: number | null;
+  oficina: string | null;
+  cidade: string | null;
+  data: string | null;
+}
+
+/** O orçamento depois que a pessoa conferiu e corrigiu a leitura. */
+export interface OrcamentoConfirmado {
+  cidade: string;
+  oficina: string | null;
+  data: string | null;
+  carro: string | null;
+  itens: ItemOrcamento[];
+}
+
+export type Veredito = "abaixo" | "dentro" | "acima" | "sem_base";
+
+export interface Referencia {
+  fonte: "cidade" | "internet";
+  minimo: number;
+  maximo: number;
+  amostras: number;
+}
+
+export interface ItemConferido extends ItemOrcamento {
+  valor_unitario: number;
+  veredito: Veredito;
+  referencia: Referencia | null;
+}
+
+export interface Conferencia {
+  cidade: string;
+  itens: ItemConferido[];
+  acima: number;
+  aviso: string;
+}

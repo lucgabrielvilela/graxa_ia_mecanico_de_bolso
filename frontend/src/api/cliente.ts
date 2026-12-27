@@ -1,15 +1,23 @@
 import { LeitorSSE } from "./sse";
 import type {
   Carro,
+  Conferencia,
   Diagnostico,
   EventoChat,
+  ItemConferido,
+  ItemOrcamento,
   Oferta,
   Oficina,
   Onde,
   ResultadoOficinas,
+  OrcamentoConfirmado,
+  OrcamentoLido,
+  Referencia,
   ResultadoPrecos,
   ResumoConversa,
+  TipoItem,
   Transcricao,
+  Veredito,
 } from "./tipos";
 
 export const CHAVE_TOKEN = "graxa.token";
@@ -93,6 +101,53 @@ function ofertaSegura(bruta: unknown): Oferta | null {
     loja: textoOuNulo(loja) ?? endereco.hostname,
     url: endereco.href,
     preco,
+  };
+}
+
+export const AVISO_DE_CONFERENCIA =
+  "Comparação de referência, não é laudo: oficina, marca da peça e garantia mudam o preço.";
+
+const TIPOS: readonly string[] = ["peca", "mao_de_obra", "outro"] satisfies TipoItem[];
+const VEREDITOS: readonly string[] = ["abaixo", "dentro", "acima", "sem_base"] satisfies Veredito[];
+
+function numeroOuNulo(valor: unknown): number | null {
+  return typeof valor === "number" && Number.isFinite(valor) && valor >= 0 ? valor : null;
+}
+
+function itemSeguro(bruto: unknown): ItemOrcamento | null {
+  if (typeof bruto !== "object" || bruto === null) return null;
+  const { descricao, tipo, quantidade, valor_total: valor } = bruto as Record<string, unknown>;
+  const texto = textoOuNulo(descricao);
+  const total = numeroOuNulo(valor);
+  if (texto === null || total === null) return null;
+  return {
+    descricao: texto,
+    tipo: typeof tipo === "string" && TIPOS.includes(tipo) ? (tipo as TipoItem) : "outro",
+    quantidade: numeroOuNulo(quantidade) || 1,
+    valor_total: total,
+  };
+}
+
+function referenciaSegura(bruta: unknown): Referencia | null {
+  if (typeof bruta !== "object" || bruta === null) return null;
+  const { fonte, minimo, maximo, amostras } = bruta as Record<string, unknown>;
+  const min = numeroOuNulo(minimo);
+  const max = numeroOuNulo(maximo);
+  if ((fonte !== "cidade" && fonte !== "internet") || min === null || max === null) return null;
+  return { fonte, minimo: min, maximo: max, amostras: numeroOuNulo(amostras) ?? 0 };
+}
+
+function conferidoSeguro(bruto: unknown): ItemConferido | null {
+  const item = itemSeguro(bruto);
+  if (item === null) return null;
+  const { valor_unitario: unitario, veredito, referencia } = bruto as Record<string, unknown>;
+  const ref = referenciaSegura(referencia);
+  return {
+    ...item,
+    valor_unitario: numeroOuNulo(unitario) ?? item.valor_total / item.quantidade,
+    // Sem referência válida não há como dizer acima ou abaixo
+    veredito: ref && typeof veredito === "string" && VEREDITOS.includes(veredito) ? (veredito as Veredito) : "sem_base",
+    referencia: ref,
   };
 }
 
@@ -217,6 +272,41 @@ export class ClienteApi {
   }
 
   /** Começar do zero: apaga a conta e tudo dela no servidor, e esquece o token. */
+  /** Manda a foto (já reduzida) pra IA ler. A foto não fica guardada no servidor. */
+  async lerOrcamento(foto: Blob): Promise<OrcamentoLido> {
+    const bruto = await this.json<Record<string, unknown>>("/api/orcamentos/leitura", {
+      method: "POST",
+      headers: { "Content-Type": foto.type || "image/jpeg" },
+      body: foto,
+    });
+    const itens = Array.isArray(bruto.itens) ? bruto.itens : [];
+    return {
+      itens: itens.map(itemSeguro).filter((i): i is ItemOrcamento => i !== null),
+      total: numeroOuNulo(bruto.total),
+      oficina: textoOuNulo(bruto.oficina),
+      cidade: textoOuNulo(bruto.cidade),
+      data: textoOuNulo(bruto.data),
+    };
+  }
+
+  /** Guarda o orçamento conferido e devolve a comparação item a item. */
+  async conferirOrcamento(orcamento: OrcamentoConfirmado): Promise<Conferencia> {
+    const bruto = await this.json<Record<string, unknown>>("/api/orcamentos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(orcamento),
+    });
+    const itens = (Array.isArray(bruto.itens) ? bruto.itens : [])
+      .map(conferidoSeguro)
+      .filter((i): i is ItemConferido => i !== null);
+    return {
+      cidade: textoOuNulo(bruto.cidade) ?? orcamento.cidade,
+      itens,
+      acima: itens.filter((i) => i.veredito === "acima").length,
+      aviso: textoOuNulo(bruto.aviso) ?? AVISO_DE_CONFERENCIA,
+    };
+  }
+
   async apagarTudo(): Promise<void> {
     await this.autenticado("/api/sessao", { method: "DELETE" }, false);
     this.armazenamento.removeItem(CHAVE_TOKEN);
