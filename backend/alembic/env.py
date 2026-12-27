@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.agents.checkpointer import incluir_no_alembic
 from app.core.config import load_settings
+from app.repositories.database import url_do_asyncpg
 from app.repositories.models import Base
 
 config = context.config
@@ -37,7 +38,8 @@ def _run_migrations(connection: Connection) -> None:
 
 
 async def _run_async_migrations() -> None:
-    engine = create_async_engine(_database_url())
+    url, ssl = url_do_asyncpg(_database_url())
+    engine = create_async_engine(url, connect_args=ssl)
     async with engine.connect() as connection:
         await connection.run_sync(_run_migrations)
     await engine.dispose()

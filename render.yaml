@@ -1,0 +1,38 @@
+# Blueprint do Render: a API do Graxa.ia (plano grátis).
+# No painel: New > Blueprint > este repositório. As variáveis com sync: false são
+# preenchidas à mão na primeira vez e não ficam no Git.
+services:
+  - type: web
+    name: graxa-ia-api
+    runtime: docker
+    plan: free
+    region: virginia
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    # Só a main vai pro ar, e só depois do CI passar
+    branch: main
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      # Atrás do proxy do Render: o IP do usuário vem no X-Forwarded-For
+      - key: CONFIAR_NO_PROXY
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      # Ex.: ["https://graxa-ia.vercel.app"]
+      - key: CORS_ORIGENS
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false

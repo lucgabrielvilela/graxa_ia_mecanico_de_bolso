@@ -1,0 +1,23 @@
+name: Manter a demo acordada
+
+# O plano grátis do Render dorme depois de 15 minutos sem visita, e acordar leva
+# quase um minuto. Um ping a cada 14 minutos deixa a demo abrindo na hora.
+# A URL vem da variável do repositório BACKEND_URL; sem ela, não faz nada.
+on:
+  schedule:
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Ping na API
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: vars.BACKEND_URL != ''
+    steps:
+      - name: GET /health
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: curl --fail --silent --show-error --max-time 90 --retry 2 "$BACKEND_URL/health"
