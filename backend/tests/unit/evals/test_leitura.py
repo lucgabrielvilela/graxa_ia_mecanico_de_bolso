@@ -5,7 +5,9 @@ from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage
+from pydantic import SecretStr
 
+from app.core.config import Settings
 from app.domain.orcamento import OrcamentoLido
 from app.services.leitor_orcamento import NOME_DA_FERRAMENTA, LeitorDeOrcamento, Motivo
 from app.services.llm import ServicoLLM
@@ -16,6 +18,7 @@ from tests.evals.leitura import (
     Nota,
     carregar_gabaritos,
     codigo_de_saida,
+    configurar,
     corrigir,
     ler,
     relatorio,
@@ -173,3 +176,25 @@ async def test_ler_com_o_modelo_falso(tmp_path: Path) -> None:
     assert (await ler(leitor, CARDAPIO, tmp_path)).passou
     sem_cota = await ler(leitor, GABARITO, tmp_path)
     assert sem_cota.erro == "CotaEsgotada"
+
+
+def test_usa_a_chave_de_avaliacao_quando_existe(settings: Settings) -> None:
+    sem = configurar(
+        settings.model_copy(
+            update={"gemini_api_key": SecretStr("AQ.site"), "gemini_api_key_avaliacao": None}
+        )
+    )
+    com = configurar(
+        settings.model_copy(
+            update={
+                "gemini_api_key": SecretStr("AQ.site"),
+                "gemini_api_key_avaliacao": SecretStr("AQ.avaliacao"),
+            }
+        )
+    )
+
+    assert sem.gemini_api_key is not None
+    assert sem.gemini_api_key.get_secret_value() == "AQ.site"
+    assert com.gemini_api_key is not None
+    assert com.gemini_api_key.get_secret_value() == "AQ.avaliacao"
+    assert com.llm_max_output_tokens == settings.orcamento_max_output_tokens
