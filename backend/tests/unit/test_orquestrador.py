@@ -240,6 +240,8 @@ async def test_guarda_da_o_alerta_sem_esperar_o_llm() -> None:
     assert "Fumaça ou fogo" in resposta.alerta
     assert resposta.nivel_risco is NivelRisco.PARE
     assert "Reforce" in cenario.sistema()
+    # O alerta não encerra o assunto: o agente ainda explica as causas
+    assert "chame diagnosticar mesmo assim" in cenario.sistema()
 
 
 async def test_alerta_continua_mesmo_com_o_gemini_fora() -> None:
