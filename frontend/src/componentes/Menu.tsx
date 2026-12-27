@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Cena } from "./Cena";
-import { IconeBusca, IconeLivro, IconeMapa, IconeSeta } from "./Icones";
+import { IconeBusca, IconeLivro, IconeMapa, IconeRecibo, IconeSeta } from "./Icones";
 
 interface EmBreve {
   nome: string;
@@ -18,10 +18,11 @@ interface Props {
   onMecanico: () => void;
   onOficinas: () => void;
   onBusca: () => void;
+  onOrcamento: () => void;
 }
 
 /** A porta de entrada: o expert em destaque e as outras ferramentas embaixo. */
-export function Menu({ onMecanico, onOficinas, onBusca }: Readonly<Props>) {
+export function Menu({ onMecanico, onOficinas, onBusca, onOrcamento }: Readonly<Props>) {
   return (
     <main className="menu">
       <p className="menu-marca">Graxa.ia</p>
@@ -57,6 +58,16 @@ export function Menu({ onMecanico, onOficinas, onBusca }: Readonly<Props>) {
               <IconeBusca />
               <span className="cartao-nome">Busca</span>
               <span className="cartao-descricao">Preço de peça e serviço na internet</span>
+              <span className="cartao-seta">
+                <IconeSeta />
+              </span>
+            </button>
+          </li>
+          <li className="cartao-item">
+            <button type="button" className="cartao cartao-ativo" onClick={onOrcamento}>
+              <IconeRecibo />
+              <span className="cartao-nome">Conferir orçamento</span>
+              <span className="cartao-descricao">Foto do orçamento: está caro?</span>
               <span className="cartao-seta">
                 <IconeSeta />
               </span>

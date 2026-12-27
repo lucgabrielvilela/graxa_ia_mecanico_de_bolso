@@ -19,11 +19,12 @@ import { Viagem } from "./componentes/Viagem";
 // As ferramentas só baixam quando alguém abre (o mapa do Leaflet é pesado)
 const TelaOficinas = lazy(() => import("./oficinas/TelaOficinas"));
 const TelaBusca = lazy(() => import("./busca/TelaBusca"));
+const TelaOrcamento = lazy(() => import("./orcamento/TelaOrcamento"));
 
 type Painel = "historico" | "zerar" | null;
 /** As telas do menu além do chat: cada uma tem o seu ?tela= no endereço. */
-type Ferramenta = "oficinas" | "busca";
-const FERRAMENTAS: readonly string[] = ["oficinas", "busca"] satisfies Ferramenta[];
+type Ferramenta = "oficinas" | "busca" | "orcamento";
+const FERRAMENTAS: readonly string[] = ["oficinas", "busca", "orcamento"] satisfies Ferramenta[];
 
 interface Props {
   /** Os testes passam um cliente com fetch falso; no app, ele é criado aqui. */
@@ -194,6 +195,9 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
           onBusca={() => {
             abrirFerramenta("busca");
           }}
+          onOrcamento={() => {
+            abrirFerramenta("orcamento");
+          }}
         />
       )}
 
@@ -205,7 +209,7 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
             </p>
           }
         >
-          {ferramenta === "oficinas" ? (
+          {ferramenta === "oficinas" && (
             <TelaOficinas
               cliente={cliente}
               onVoltar={irProMenu}
@@ -213,8 +217,18 @@ export function App({ criarCliente = clientePadrao }: Readonly<Props>) {
                 irPara(null);
               }}
             />
-          ) : (
+          )}
+          {ferramenta === "busca" && (
             <TelaBusca
+              cliente={cliente}
+              onVoltar={irProMenu}
+              onExpert={() => {
+                irPara(null);
+              }}
+            />
+          )}
+          {ferramenta === "orcamento" && (
+            <TelaOrcamento
               cliente={cliente}
               onVoltar={irProMenu}
               onExpert={() => {

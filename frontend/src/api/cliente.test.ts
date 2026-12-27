@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ArmazenamentoFalso, respostaJson, respostaSSE, servidorFalso } from "../testes.apoio";
-import { AVISO_DE_PRECO, CHAVE_TOKEN, ClienteApi, ErroApi, FORA_DO_AR, LIMITE_ACORDAR_MS } from "./cliente";
+import {
+  AVISO_DE_CONFERENCIA,
+  AVISO_DE_PRECO,
+  CHAVE_TOKEN,
+  ClienteApi,
+  ErroApi,
+  FORA_DO_AR,
+  LIMITE_ACORDAR_MS,
+} from "./cliente";
 import type { EventoChat } from "./tipos";
 
 function montar(rotas: Parameters<typeof servidorFalso>[0], token: string | null = "tk") {
@@ -412,5 +420,136 @@ describe("preços", () => {
     const { cliente } = montar({ "GET /api/precos": () => respostaJson({}) });
 
     expect(await cliente.precos("x")).toMatchObject({ minimo: null, maximo: null, ofertas: [] });
+  });
+});
+
+describe("orçamento", () => {
+  it("manda a foto crua com o tipo e limpa o que voltou da leitura", async () => {
+    let enviado: RequestInit = {};
+    const { cliente } = montar({
+      "POST /api/orcamentos/leitura": (_u, init) => {
+        enviado = init;
+        return respostaJson({
+          e_orcamento: true,
+          itens: [
+            { descricao: "Pastilha", tipo: "peca", quantidade: 1, valor_total: 189.9 },
+            { descricao: "Sangria", tipo: "inventado", quantidade: 0, valor_total: 60 },
+            { descricao: "", tipo: "peca", valor_total: 10 },
+            { descricao: "Negativo", tipo: "peca", valor_total: -5 },
+            "lixo",
+          ],
+          total: 249.9,
+          oficina: "Serra Verde",
+          cidade: "Garanhuns/PE",
+          data: "2026-12-14",
+        });
+      },
+    });
+    const foto = new Blob(["jpeg"], { type: "image/jpeg" });
+
+    const lido = await cliente.lerOrcamento(foto);
+
+    expect(new Headers(enviado.headers).get("Content-Type")).toBe("image/jpeg");
+    expect(enviado.body).toBe(foto);
+    expect(lido).toEqual({
+      itens: [
+        { descricao: "Pastilha", tipo: "peca", quantidade: 1, valor_total: 189.9 },
+        { descricao: "Sangria", tipo: "outro", quantidade: 1, valor_total: 60 },
+      ],
+      total: 249.9,
+      oficina: "Serra Verde",
+      cidade: "Garanhuns/PE",
+      data: "2026-12-14",
+    });
+  });
+
+  it("leitura sem nada e foto sem tipo", async () => {
+    let tipo: string | null = "";
+    const { cliente } = montar({
+      "POST /api/orcamentos/leitura": (_u, init) => {
+        tipo = new Headers(init.headers).get("Content-Type");
+        return respostaJson({ total: "100" });
+      },
+    });
+
+    const lido = await cliente.lerOrcamento(new Blob(["x"]));
+
+    expect(tipo).toBe("image/jpeg");
+    expect(lido).toEqual({ itens: [], total: null, oficina: null, cidade: null, data: null });
+  });
+
+  it("confere o orçamento e não confia em veredito sem referência", async () => {
+    let corpo: unknown = null;
+    const { cliente } = montar({
+      "POST /api/orcamentos": (_u, init) => {
+        corpo = JSON.parse(init.body as string);
+        return respostaJson(
+          {
+            cidade: "Garanhuns/PE",
+            acima: 99,
+            aviso: "Não é laudo.",
+            itens: [
+              {
+                descricao: "Pastilha",
+                tipo: "peca",
+                quantidade: 1,
+                valor_total: 189.9,
+                valor_unitario: 189.9,
+                veredito: "acima",
+                referencia: { fonte: "cidade", minimo: 100, maximo: 130, amostras: 5 },
+              },
+              {
+                descricao: "Disco",
+                tipo: "peca",
+                quantidade: 2,
+                valor_total: 330,
+                veredito: "acima",
+                referencia: { fonte: "outra", minimo: 1, maximo: 2 },
+              },
+              {
+                descricao: "Mão de obra",
+                tipo: "mao_de_obra",
+                quantidade: 1,
+                valor_total: 180,
+                valor_unitario: 180,
+                veredito: "sem_base",
+                referencia: null,
+              },
+              { descricao: "Fluido", tipo: "peca", valor_total: 40, veredito: "dentro", referencia: { fonte: "internet", minimo: 30, maximo: 50 } },
+              { lixo: true },
+            ],
+          },
+          201,
+        );
+      },
+    });
+    const pedido = {
+      cidade: "Garanhuns/PE",
+      oficina: null,
+      data: null,
+      carro: "Uno 2012",
+      itens: [{ descricao: "Pastilha", tipo: "peca" as const, quantidade: 1, valor_total: 189.9 }],
+    };
+
+    const conferencia = await cliente.conferirOrcamento(pedido);
+
+    expect(corpo).toEqual(pedido);
+    expect(conferencia.acima).toBe(1);
+    expect(conferencia.aviso).toBe("Não é laudo.");
+    expect(conferencia.itens.map((i) => [i.descricao, i.veredito, i.valor_unitario])).toEqual([
+      ["Pastilha", "acima", 189.9],
+      ["Disco", "sem_base", 165],
+      ["Mão de obra", "sem_base", 180],
+      ["Fluido", "dentro", 40],
+    ]);
+    expect(conferencia.itens[3]?.referencia).toEqual({ fonte: "internet", minimo: 30, maximo: 50, amostras: 0 });
+  });
+
+  it("conferência vazia ganha os padrões", async () => {
+    const { cliente } = montar({ "POST /api/orcamentos": () => respostaJson({ itens: "x" }, 201) });
+
+    const conferencia = await cliente.conferirOrcamento({ cidade: "Recife", oficina: null, data: null, carro: null, itens: [] });
+
+    expect(conferencia).toEqual({ cidade: "Recife", itens: [], acima: 0, aviso: AVISO_DE_CONFERENCIA });
   });
 });

@@ -107,3 +107,17 @@ export const IconeMira = () => (
     <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
   </Icone>
 );
+
+export const IconeCamera = () => (
+  <Icone>
+    <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+    <circle cx="12" cy="13.2" r="3.4" />
+  </Icone>
+);
+
+export const IconeRecibo = () => (
+  <Icone>
+    <path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z" />
+    <path d="M9 8.5h6M9 12h6M9 15.5h3" />
+  </Icone>
+);

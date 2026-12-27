@@ -67,7 +67,7 @@ describe("menu inicial", () => {
   const NO_MENU = { name: "O que o carro precisa hoje?" };
   const NO_CHAT = { name: "O que o carro tá fazendo?" };
 
-  it("é a primeira tela, e abre o mecânico, as oficinas e a busca", () => {
+  it("é a primeira tela, e abre o mecânico, as oficinas, a busca e o orçamento", () => {
     abrirApp({}, {}, "/");
 
     expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
@@ -75,6 +75,7 @@ describe("menu inicial", () => {
       expect.stringContaining("Falar com o expert"),
       expect.stringContaining("Oficinas perto"),
       expect.stringContaining("Busca"),
+      expect.stringContaining("Conferir orçamento"),
     ]);
     expect(screen.getAllByText("Em breve")).toHaveLength(1);
     expect(screen.queryByLabelText("Mensagem")).not.toBeInTheDocument();
@@ -114,6 +115,24 @@ describe("menu inicial", () => {
       globalThis.history.back();
     });
     expect(await screen.findByRole("heading", BUSCA)).toBeInTheDocument();
+  });
+
+  it("conferir orçamento tem endereço próprio e volta pro menu", async () => {
+    const { usuario } = abrirApp({}, {}, "/");
+    const ORCAMENTO = { name: "Conferir orçamento" };
+
+    await usuario.click(screen.getByRole("button", { name: /Conferir orçamento/ }));
+    expect(await screen.findByRole("heading", ORCAMENTO)).toBeInTheDocument();
+    expect(globalThis.location.search).toBe("?tela=orcamento");
+
+    await usuario.click(screen.getByRole("button", { name: "Voltar ao menu" }));
+    expect(screen.getByRole("heading", NO_MENU)).toBeInTheDocument();
+  });
+
+  it("o endereço do orçamento abre direto", async () => {
+    abrirApp({}, {}, "/?tela=orcamento");
+
+    expect(await screen.findByRole("button", { name: "Tirar foto" })).toBeInTheDocument();
   });
 
   it("o endereço da busca abre direto, e de lá o expert leva ao chat", async () => {
