@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     limite_mensagens_por_ip: int = Field(default=100, ge=1)
     limite_mensagens_global: int = Field(default=400, ge=1)
     limite_contas_por_ip: int = Field(default=10, ge=1)
+    # Conta sem uso há tantos dias é apagada pela limpeza (LGPD: não guardar à toa)
+    dias_conta_parada: int = Field(default=30, ge=7)
 
     # Oficinas perto (OpenStreetMap). Os servidores públicos são grátis, com regra de uso justo.
     nominatim_url: str = "https://nominatim.openstreetmap.org"

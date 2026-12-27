@@ -1,0 +1,45 @@
+name: Limpeza do banco
+
+# Toda madrugada (3h de Brasília) apaga contadores velhos, cache vencido e contas
+# paradas há mais de 30 dias (scripts.limpar_banco). A URL do banco de produção vem
+# do segredo DATABASE_URL_PRODUCAO; sem ele, não faz nada.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limpeza
+  cancel-in-progress: false
+
+jobs:
+  limpar:
+    name: Limpar o banco
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCAO }}
+      ENVIRONMENT: development
+    steps:
+      - name: Conferir o segredo
+        id: segredo
+        run: |
+          if [ -n "$DATABASE_URL" ]; then echo "tem=sim" >> "$GITHUB_OUTPUT"; else echo "DATABASE_URL_PRODUCAO não configurado: nada a limpar"; fi
+        working-directory: .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.segredo.outputs.tem == 'sim'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.segredo.outputs.tem == 'sim'
+      - name: Limpar
+        if: steps.segredo.outputs.tem == 'sim'
+        run: |
+          uv sync --frozen --no-build --no-dev
+          uv run --frozen --no-build python -m scripts.limpar_banco
