@@ -11,11 +11,19 @@ from app.agents.orchestrator.grafo import EstadoConversa, criar_orquestrador
 from app.agents.subagents.diagnostico import criar_subagente_diagnostico
 from app.core.config import Settings
 from app.services.embeddings import criar_servico_embeddings
+from app.services.limites import Limites
 from app.services.llm import ServicoLLM, criar_servico_llm
 from app.services.mapa import ClienteMapa
 from app.services.memoria_do_carro import MemoriaDoCarro
 from app.services.oficinas import BuscaDeOficinas
-from app.tools import buscar_conhecimento, buscar_oficinas, diagnosticar, salvar_carro
+from app.services.precos import BuscaDePrecos, ClienteTavily
+from app.tools import (
+    buscar_conhecimento,
+    buscar_oficinas,
+    buscar_preco_peca,
+    diagnosticar,
+    salvar_carro,
+)
 
 Agente = CompiledStateGraph[EstadoConversa, None, EstadoConversa, EstadoConversa]
 
@@ -37,6 +45,12 @@ def criar_busca_de_oficinas(
     return BuscaDeOficinas(ClienteMapa(http, settings), sessoes, settings)
 
 
+def criar_busca_de_precos(
+    settings: Settings, sessoes: async_sessionmaker[AsyncSession], http: httpx.AsyncClient
+) -> BuscaDePrecos:
+    return BuscaDePrecos(ClienteTavily(http, settings), sessoes, settings)
+
+
 def montar_agente(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
     settings: Settings,
     sessoes: async_sessionmaker[AsyncSession],
@@ -45,6 +59,7 @@ def montar_agente(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
     llm: ServicoLLM | None = None,
     buscador: buscar_conhecimento.Buscador | None = None,
     oficinas: buscar_oficinas.Busca | None = None,
+    precos: buscar_preco_peca.Busca | None = None,
 ) -> Agente:
     """Orquestrador + subagente de diagnóstico + ferramentas, ligados ao Gemini e ao banco.
 
@@ -54,7 +69,10 @@ def montar_agente(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
     llm = llm or criar_servico_llm(settings)
     buscador = buscador or criar_buscador(settings, sessoes)
     # Sem cliente de fora (scripts, avaliação): o processo é curto, o cliente morre junto
-    oficinas = oficinas or criar_busca_de_oficinas(settings, sessoes, httpx.AsyncClient())
+    if oficinas is None or precos is None:
+        http = httpx.AsyncClient()
+        oficinas = oficinas or criar_busca_de_oficinas(settings, sessoes, http)
+        precos = precos or criar_busca_de_precos(settings, sessoes, http)
     memoria = MemoriaDoCarro(sessoes)
     subagente = criar_subagente_diagnostico(
         llm,
@@ -65,6 +83,7 @@ def montar_agente(  # noqa: PLR0913 (as peças trocáveis são só nomeadas)
         [
             diagnosticar.criar_ferramenta(subagente, memoria),
             buscar_oficinas.criar_ferramenta(oficinas),
+            buscar_preco_peca.criar_ferramenta(precos, Limites(sessoes, settings).preco_global),
         ],
         memoria,
         checkpointer=checkpointer,

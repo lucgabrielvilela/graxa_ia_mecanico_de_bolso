@@ -28,6 +28,7 @@ from app.tools import (
     avaliar_risco,
     buscar_conhecimento,
     buscar_oficinas,
+    buscar_preco_peca,
     diagnosticar,
     salvar_carro,
 )
@@ -53,6 +54,7 @@ class Etapa(StrEnum):
     AVALIANDO_RISCO = "avaliando_risco"
     SALVANDO_CARRO = "salvando_carro"
     BUSCANDO_OFICINAS = "buscando_oficinas"
+    BUSCANDO_PRECO = "buscando_preco"
     REVISANDO = "revisando"
 
 
@@ -79,6 +81,7 @@ _ETAPA_DA_FERRAMENTA = {
 _ETAPA_DO_ORQUESTRADOR = {
     diagnosticar.NOME: Etapa.DIAGNOSTICANDO,
     buscar_oficinas.NOME: Etapa.BUSCANDO_OFICINAS,
+    buscar_preco_peca.NOME: Etapa.BUSCANDO_PRECO,
 }
 
 
