@@ -1,20 +1,21 @@
 // Fotografa os orçamentos fictícios das avaliações (backend/tests/evals/fotos/*.html) em JPEG.
 // Usa o Chromium do Playwright, que já está aqui para o e2e: nenhuma dependência nova.
-//   node scripts/fotografar-orcamentos.mjs ../backend/tests/evals/fotos
+//   node scripts/fotografar-orcamentos.mjs
 import { readdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
 
-const pasta = resolve(process.argv[2] ?? "../backend/tests/evals/fotos");
-const paginas = (await readdir(pasta)).filter((nome) => nome.endsWith(".html"));
+// Pasta fixa, ao lado deste repositório: o script não aceita caminho de fora
+const PASTA = new URL("../../backend/tests/evals/fotos/", import.meta.url);
+
+const paginas = (await readdir(PASTA)).filter((nome) => /^[a-z0-9-]+\.html$/u.test(nome));
 const navegador = await chromium.launch();
 try {
   const aba = await navegador.newPage({ viewport: { width: 760, height: 600 } });
   for (const nome of paginas) {
-    await aba.goto(pathToFileURL(join(pasta, nome)).href);
-    const saida = join(pasta, nome.replace(/\.html$/u, ".jpg"));
+    await aba.goto(new URL(nome, PASTA).href);
+    const saida = fileURLToPath(new URL(nome.replace(/\.html$/u, ".jpg"), PASTA));
     await aba.screenshot({ path: saida, fullPage: true, type: "jpeg", quality: 85 });
     console.log(saida);
   }
